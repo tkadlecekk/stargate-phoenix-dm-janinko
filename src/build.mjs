@@ -6,7 +6,7 @@
 //                                 gives their captions. Picture 1 is the cover, the rest a gallery.
 //
 // Output: dist/ — every link is relative, so the site works under any base path
-// (GitHub Pages serves it at /stargate-phoenix-janinko/).
+// (GitHub Pages serves it at /stargate-phoenix-dm-janinko/).
 //
 //   node src/build.mjs            production build (drafts left out) — what GitHub Pages gets
 //   node src/build.mjs --drafts   also renders sessions marked `draft: true`
@@ -25,7 +25,7 @@ const SITE = {
   title: "Stargate Phoenix",
   kicker: "Phoenix Command · Mission log archive",
   description: "Záznamy z herních sezení kampaně Stargate Phoenix.",
-  url: "https://tkadlecekk.github.io/stargate-phoenix-janinko/",
+  url: "https://tkadlecekk.github.io/stargate-phoenix-dm-janinko/",
 }
 
 const md = new Marked({ gfm: true })
@@ -254,9 +254,9 @@ export async function build({ drafts = false } = {}) {
   fs.writeFileSync(
     path.join(OUT, "404.html"),
     page({
-      root: "/stargate-phoenix-janinko/",
+      root: "/stargate-phoenix-dm-janinko/",
       title: "Adresa neexistuje",
-      body: `<main class="empty">${gate({ size: 160, cls: "gate gate-empty", horizon: false })}<p>Chevron 7 se nezamkl.</p><p class="muted">Tahle adresa nikam nevede. <a href="/stargate-phoenix-janinko/">Zpět do archivu</a></p></main>`,
+      body: `<main class="empty">${gate({ size: 160, cls: "gate gate-empty", horizon: false })}<p>Chevron 7 se nezamkl.</p><p class="muted">Tahle adresa nikam nevede. <a href="/stargate-phoenix-dm-janinko/">Zpět do archivu</a></p></main>`,
     }),
   )
   return sessions

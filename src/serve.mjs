@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local preview: builds the site and serves dist/ under /stargate-phoenix-janinko/,
+// Local preview: builds the site and serves dist/ under /stargate-phoenix-dm-janinko/,
 // the same path GitHub Pages uses. Rebuilds when sessions/, src/ or design/ change —
 // just reload the page.
 //
@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const DIST = path.join(ROOT, "dist")
-const BASE = "/stargate-phoenix-janinko/"
+const BASE = "/stargate-phoenix-dm-janinko/"
 const drafts = process.argv.includes("--drafts")
 const portArg = process.argv.indexOf("--port")
 const PORT = portArg > 0 ? Number(process.argv[portArg + 1]) : 8080

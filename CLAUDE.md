@@ -20,12 +20,12 @@ pipeline: edit, commit and push to `main` directly.
    picture (fewer than were there is fine for a joke, never more). Look at every image; wrong
    people count, text or logos ⇒ redraw with `--only N`. New characters: add them to
    `sessions/cast.md` first. Transcripts stay local (`transcripts/` is git-ignored).
-5. Check with `npm run dev` → `http://localhost:8080/stargate-phoenix-janinko/`. When the user
+5. Check with `npm run dev` → `http://localhost:8080/stargate-phoenix-dm-janinko/`. When the user
    approves, remove `draft: true`, commit, push.
 
 ## Rules
 
 - Everything is public. Warn before publishing anything that looks private or a spoiler.
-- Every link in the output stays relative (the site lives under `/stargate-phoenix-janinko/`).
+- Every link in the output stays relative (the site lives under `/stargate-phoenix-dm-janinko/`).
 - No official Stargate logos, screenshots or show artwork; original art only.
 - Dates are formatted in UTC (`cs-CZ`) so local and CI builds are identical.

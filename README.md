@@ -2,7 +2,7 @@
 
 Neoficiální deník kampaně **Stargate Phoenix** (D&D): zápisky z herních sezení a ke každému
 session art vygenerovaný AI ze zápisu. Vlastní malý generátor statického webu (Node.js),
-publikovaný na GitHub Pages: **https://tkadlecekk.github.io/stargate-phoenix-janinko/**
+publikovaný na GitHub Pages: **https://tkadlecekk.github.io/stargate-phoenix-dm-janinko/**
 
 > ⚠️ Web i repozitář jsou **veřejné**.
 
@@ -16,7 +16,7 @@ npm run preview     # přesně to, co bude na GitHub Pages
 npm run dev         # totéž + zobrazí i návrhy (draft: true)
 ```
 
-Otevři **http://localhost:8080/stargate-phoenix-janinko/**. Web běží pod stejnou cestou jako na
+Otevři **http://localhost:8080/stargate-phoenix-dm-janinko/**. Web běží pod stejnou cestou jako na
 GitHubu a sám se přestaví, když změníš zápis nebo styl; stačí obnovit stránku. `Ctrl+C` ukončí.
 
 ## Nové sezení
