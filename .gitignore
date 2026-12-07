@@ -2,3 +2,9 @@ node_modules/
 dist/
 design/*.png
 transcripts/
+.dist-tmp-*/
+dist-old-*/
+
+# local-only material that must never be published (e.g. copyrighted music)
+local/
+*:Zone.Identifier

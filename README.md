@@ -59,5 +59,9 @@ K sezení patří 3–10 obrázků: titulní (nejsilnější moment) a nejvtipn�
 | `src/carousel.js` | Karusel session art |
 | `src/serve.mjs` | Lokální náhled |
 | `scripts/session-art.mjs` | Generátor session art |
+| `intro/timeline.json` | Časová osa videa úvodní znělky: kdy začíná který záběr (`at`), střih/prolnutí, hudba |
+| `scripts/intro-video.mjs` | Video úvodní znělky: `npm run intro` (finální), `npm run intro -- --fast --debug` (rychlý náhled s časem v obraze) |
+| `audio/phoenix-gate.mp3` | Hudba k úvodní znělce (vlastní skladba) |
+| `local/` | Jen lokální soubory, nikdy se nepublikují (v `.gitignore`) |
 | `design/icon.svg` | Favicon (prstenec brány) |
 | `.github/workflows/deploy.yml` | Build a nasazení při pushi do `main` |

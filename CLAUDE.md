@@ -20,7 +20,14 @@ pipeline: edit, commit and push to `main` directly.
    picture (fewer than were there is fine for a joke, never more). Look at every image; wrong
    people count, text or logos ⇒ redraw with `--only N`. New characters: add them to
    `sessions/cast.md` first. Transcripts stay local (`transcripts/` is git-ignored).
-5. Check with `npm run dev` → `http://localhost:8080/stargate-phoenix-dm-janinko/`. When the user
+5. Opening title sequence: `cutscene:` in session 1 (`name`, `shot`) holds only what the players
+   said about their characters' looks; the session page shows these texts. The campaign video on
+   the home page is made from `intro/timeline.json` (every shot's start time `at`, `in` = cut or
+   fade, picture, name; music + start; total length). Tune cuts against the music by editing `at`,
+   preview with `npm run intro -- --fast --debug` (→ `local/intro-preview.mp4`, time + shot number
+   burned in), final render with `npm run intro` (→ `sessions/art/intro.mp4`). Never add music the
+   group may not publish (e.g. the Stargate theme is copyrighted).
+6. Check with `npm run dev` → `http://localhost:8080/stargate-phoenix-dm-janinko/`. When the user
    approves, remove `draft: true`, commit, push.
 
 ## Rules

@@ -9,8 +9,10 @@ Jaffa staff weapon. Unsure of himself, recovering from amnesia.
 
 ## Kaeri
 Young Aturen woman (a gentle, nature-loving humanoid people). Very tall, almost 2 m, slender,
-pale skin, grey hair with green braids. Kind and warm, talks to animals and plants. Carries a
-coiled leather whip (a herder's signalling whip).
+pale skin, grey hair with green braids. Looks like the Nox from the TV series: an otherwise
+human face with ordinary rounded HUMAN ears — NOT pointed, NOT an elf. A clean face: NO tattoos, NO markings or
+symbols on her forehead or cheeks. Kind and warm, talks to
+animals and plants. Carries a coiled leather whip (a herder's signalling whip).
 
 ## Darven
 Tok'ra (human host with the symbiont Velesh), the team's medic. Man around 30, short black hair,

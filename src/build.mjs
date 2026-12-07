@@ -20,7 +20,10 @@ import sharp from "sharp"
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const SESSIONS = path.join(ROOT, "sessions")
 const ART = path.join(SESSIONS, "art")
-const OUT = path.join(ROOT, "dist")
+const DIST = path.join(ROOT, "dist")
+// Each build writes to its own temporary folder and swaps it in at the end, so two builds
+// running at once (dev server + a manual `npm run build`) never delete each other's files.
+const OUT = path.join(ROOT, `.dist-tmp-${process.pid}`)
 const SITE = {
   title: "Stargate Phoenix",
   kicker: "Phoenix Command · Mission log archive",
@@ -107,6 +110,8 @@ function artTag(s, root, cls, loading = "lazy") {
   return `<img class="${cls}" src="${root}art/${s.art}" alt="Session art: ${esc(s.title)}" loading="${loading}" decoding="async" width="1600" height="900">`
 }
 
+const HAS_INTRO = () => fs.existsSync(path.join(ART, "intro.mp4")) && fs.existsSync(path.join(ART, "intro.jpg"))
+
 function indexPage(sessions) {
   const root = "./"
   const latest = sessions[0]
@@ -142,6 +147,13 @@ function indexPage(sessions) {
     <p class="status"><span class="dot"></span>${sessions.length} ${sessions.length === 1 ? "záznam" : sessions.length >= 2 && sessions.length <= 4 ? "záznamy" : "záznamů"}${latest ? ` · poslední ${fmtDate(latest.date)}` : ""}</p>
   </div>
 </header>
+${
+  HAS_INTRO()
+    ? `<section class="intro" aria-label="Úvodní znělka">
+  <video class="intro-video" src="${root}art/intro.mp4" poster="${root}art/intro.jpg" controls playsinline preload="metadata" width="1280" height="720"></video>
+</section>`
+    : ""
+}
 <main class="logs">
 ${list}
 </main>`
@@ -188,6 +200,21 @@ ${s.images
 </aside>`
     : ""
 }
+${
+  s.cutscene.length
+    ? `<section class="cutscene" aria-labelledby="cut-h">
+<h2 id="cut-h" class="cutscene-title">Úvodní znělka</h2>
+<ol class="cutscene-shots">
+${s.cutscene
+  .map(
+    (c) =>
+      `  <li><h3>${esc(c.name)}</h3><p>${md.parseInline(String(c.shot))}</p></li>`,
+  )
+  .join("\n")}
+</ol>
+</section>`
+    : ""
+}
 <main class="prose">
 ${s.html}
 </main>
@@ -225,6 +252,7 @@ export async function build({ drafts = false } = {}) {
         art: images[0]?.file ?? null,
         gallery: images.slice(1),
         images,
+        cutscene: Array.isArray(data.cutscene) ? data.cutscene.filter((c) => c?.name && c?.shot) : [],
         html: md.parse(content),
       }
     })
@@ -239,6 +267,10 @@ export async function build({ drafts = false } = {}) {
   fs.writeFileSync(path.join(OUT, ".nojekyll"), "")
 
   fs.writeFileSync(path.join(OUT, "index.html"), indexPage(sessions))
+  if (HAS_INTRO()) {
+    fs.mkdirSync(path.join(OUT, "art"), { recursive: true })
+    for (const f of ["intro.mp4", "intro.jpg"]) fs.copyFileSync(path.join(ART, f), path.join(OUT, "art", f))
+  }
   // chronological order for prev/next: older = previous
   for (const [i, s] of sessions.entries()) {
     const dir = path.join(OUT, "sessions", s.slug)
@@ -259,6 +291,18 @@ export async function build({ drafts = false } = {}) {
       body: `<main class="empty">${gate({ size: 160, cls: "gate gate-empty", horizon: false })}<p>Chevron 7 se nezamkl.</p><p class="muted">Tahle adresa nikam nevede. <a href="/stargate-phoenix-dm-janinko/">Zpět do archivu</a></p></main>`,
     }),
   )
+  const old = `${DIST}-old-${process.pid}`
+  for (let attempt = 0; ; attempt++) {
+    try {
+      if (fs.existsSync(DIST)) fs.renameSync(DIST, old)
+      fs.renameSync(OUT, DIST)
+      break
+    } catch (e) {
+      // another build swapped at the same instant: try again, give up after a few tries
+      if (attempt >= 5) throw e
+    }
+  }
+  fs.rmSync(old, { recursive: true, force: true })
   return sessions
 }
 

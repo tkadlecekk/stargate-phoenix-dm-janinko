@@ -453,6 +453,63 @@ main.empty {
   color: var(--muted);
   letter-spacing: 0.12em;
 }
+/* home page: the campaign's title-sequence video, between the hero and the logs */
+.intro {
+  max-width: var(--max);
+  width: 100%;
+  margin: 0 auto 2.6rem;
+  padding: 0 1.5rem;
+}
+.intro-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+
+/* opening "title sequence": how each character looks, as the players described them */
+.cutscene {
+  margin: 2.4rem 0 0;
+}
+.cutscene-title {
+  margin: 0 0 0.8rem;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--chevron);
+}
+.cutscene-shots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.cutscene-shots li {
+  padding: 0.85rem 1rem;
+  background: rgba(11, 21, 36, 0.75);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--gate);
+  border-radius: var(--radius);
+}
+.cutscene-shots h3 {
+  margin: 0 0 0.2rem;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  color: var(--head);
+}
+.cutscene-shots p {
+  margin: 0;
+  line-height: 1.55;
+}
+
 /* arrows sit outside the picture, one on each side */
 .carousel-view {
   display: grid;
@@ -758,7 +815,10 @@ main.empty {
   .carousel-view {
     gap: 0.35rem;
   }
-  .carousel-arrow {
+  .cutscene-shots li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+    .carousel-arrow {
     width: 1.8rem;
     height: 1.8rem;
   }

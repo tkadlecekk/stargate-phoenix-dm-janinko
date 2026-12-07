@@ -1,0 +1,439 @@
+#!/usr/bin/env node
+// Opening title sequence video ("úvodní znělka") of the campaign, shown on the home page.
+// Everything about its timing lives in intro/timeline.json, so cuts can be moved against the music:
+//
+//   npm run intro                    final render → sessions/art/intro.mp4 + intro.jpg (poster)
+//   npm run intro -- --fast --debug  quick preview → local/intro-preview.mp4, with the running time
+//                                    and the shot number burned into the picture
+//   npm run intro -- --out file.mp4  write elsewhere (the site's video is left alone)
+//
+// intro/timeline.json:
+//   audio, audioStart   soundtrack and where in it to start (seconds); faded out at the end.
+//                       Only music the group may publish goes into the site's video.
+//   fps                 frame rate; pick one where the important cuts fall on whole frames
+//                       (40 fps = 25 ms steps)
+//   fade                length of a cross-fade (seconds)
+//   end                 total length of the video (seconds)
+//   shots[]             in order; each one runs from its `at` until the next shot's `at`:
+//     at                start time in the video (seconds) — move this to move a cut
+//     in                "cut" (hard cut at `at`) or "fade" (cross-fade that finishes at `at`)
+//     kind              "buildup" (camera glides over a picture drawn for this shot, out of
+//                       darkness; fadeIn = seconds out of darkness, pan = { from, bend, to } view
+//                       centre as [x, y] fractions of the picture along a gentle curve,
+//                       zoomFrom/zoomTo = zoom at start/end (1 = whole picture),
+//                       wordmark = { title, sub, from, fade, x, y, scale }: TV-style
+//                       "… presents" ident (emblem + STARGATE / PHOENIX + PRESENTS) centred at
+//                       x, y (fractions of the frame), all of it appearing at `from` over `fade` s),
+//                       "shot" (a picture with slow camera motion) or "title" (closing title:
+//                       image = background with a slow push-in (pan/zoomFrom/zoomTo as above),
+//                       title = text in bronze capitals, titleY = its height as a fraction of the
+//                       frame, titleSize = font size, titleAfter/titleFade = when and how fast it
+//                       appears, flash = seconds of a white flash fading out at the start)
+//                       A "shot" without a name (e.g. the whole team) has no name bar.
+//                       Any "shot" or "title" can have flash = seconds of a flash fading out on its
+//                       cut, in the colour flashColor (top level), flashDelay = start it this many
+//                       seconds after the cut (the cut itself does not move).
+//     image             picture in sessions/art/ (buildup and shot)
+//     name              character name shown on the shot (shot); the side alternates per character
+//     label             text shown instead of the name, e.g. with a title ("Dr. Owen Hale")
+import { execFileSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import sharp from "sharp"
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const ART = path.join(ROOT, "sessions", "art")
+const TIMELINE = path.join(ROOT, "intro", "timeline.json")
+// static weights cut from Oxanium (SIL OFL, scripts/fonts/OFL.txt); a variable font renders thin in ffmpeg
+const BOLD = path.join(ROOT, "scripts", "fonts", "Oxanium-Bold.ttf")
+const MEDIUM = path.join(ROOT, "scripts", "fonts", "Oxanium-Medium.ttf")
+const W = 1280
+const H = 720
+
+const die = (m) => {
+  console.error(`✖ ${m}`)
+  process.exit(1)
+}
+const argv = process.argv.slice(2)
+const flag = (f) => argv.includes(f)
+const valueOf = (f) => {
+  const i = argv.indexOf(f)
+  return i >= 0 ? argv[i + 1] : undefined
+}
+const fast = flag("--fast")
+const debug = flag("--debug")
+const outFile = valueOf("--out")
+  ? path.resolve(valueOf("--out"))
+  : fast || debug
+    ? path.join(ROOT, "local", "intro-preview.mp4")
+    : path.join(ART, "intro.mp4")
+
+// ── timeline ────────────────────────────────────────────────────────────────
+const tl = JSON.parse(fs.readFileSync(TIMELINE, "utf8"))
+const shots = tl.shots ?? []
+const FADE = Number(tl.fade ?? 0.4)
+const FPS = Number(tl.fps ?? 30)
+for (const s of shots) {
+  const f = Number(s.at) * FPS
+  if (Math.abs(f - Math.round(f)) > 1e-6) console.warn(`  ! shot at ${s.at} s falls between frames at ${FPS} fps; it will be ${(Math.round(f) / FPS).toFixed(3)} s`)
+}
+const END = Number(tl.end)
+if (!shots.length) die("intro/timeline.json has no shots.")
+if (!(END > 0)) die("intro/timeline.json needs `end` (total length in seconds).")
+shots.forEach((s, i) => {
+  if (!["buildup", "shot", "title"].includes(s.kind)) die(`shot ${i + 1}: unknown kind "${s.kind}"`)
+  if (s.kind !== "title" && !fs.existsSync(path.join(ART, s.image ?? ""))) die(`shot ${i + 1}: missing picture sessions/art/${s.image}`)
+  const next = i + 1 < shots.length ? Number(shots[i + 1].at) : END
+  if (!(Number(s.at) < next)) die(`shot ${i + 1}: "at" ${s.at} must be before the next shot (${next})`)
+  if (i === 0 && Number(s.at) !== 0) die("the first shot must start at 0")
+})
+const audio = tl.audio ? path.join(ROOT, tl.audio) : null
+if (audio && !fs.existsSync(audio)) die(`Audio file not found: ${tl.audio}`)
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sg-intro-"))
+const txt = (name, value) => {
+  // drawtext reads text from files, so names like Ala'rak need no escaping
+  const f = path.join(tmp, name)
+  fs.writeFileSync(f, value)
+  return f.replace(/\\/g, "/").replace(/:/g, "\\:")
+}
+const bold = BOLD.replace(/:/g, "\\:")
+const medium = MEDIUM.replace(/:/g, "\\:")
+// the gate ring of the site's icon, without its square background, for the wordmark
+const ringPng = path.join(tmp, "ring.png")
+await sharp(Buffer.from(fs.readFileSync(path.join(ROOT, "design", "icon.svg"), "utf8").replace(/<rect[^>]*\/>/, "")), { density: 600 })
+  .resize(84, 84)
+  .png()
+  .toFile(ringPng)
+// wordmark as one transparent picture: ring icon, then the title in widely spaced bronze capitals
+// (engraved look: dark outline, highlight and shadow) over a spaced subtitle
+const spaced = (t) => String(t).toUpperCase().split(" ").map((w) => w.split("").join(" ")).join("   ")
+// big closing title in the same bronze capitals, as one transparent picture
+async function titlePng(text, i, size = 68) {
+  const raw = path.join(tmp, `tt${i}-raw.png`)
+  const out = path.join(tmp, `tt${i}.png`)
+  const ttl = txt(`tt${i}.txt`, spaced(text))
+  const t = `fontfile='${bold}':textfile='${ttl}':fontsize=${size}:x=60:y=60`
+  execFileSync("ffmpeg", [
+    "-y", "-hide_banner", "-loglevel", "error",
+    "-f", "lavfi", "-i", "color=c=black@0.0:s=2600x320,format=rgba",
+    "-filter_complex",
+    // warm glow behind the letters, then shadow, bronze body with dark rim, and a top highlight
+    `split[a][b];[a]drawtext=${t}:fontcolor=0xffb347,gblur=sigma=14,colorchannelmixer=aa=0.9[glow];` +
+      `[b]drawtext=${t}:fontcolor=black@0.75:shadowx=0:shadowy=7:shadowcolor=black@0.7,` +
+      `drawtext=${t}:fontcolor=0xe7b765:borderw=3:bordercolor=0x3b2610,` +
+      `drawtext=${t}:fontcolor=0xffe2a8@0.55:y=58[txt];[glow][txt]overlay=0:0:format=auto`,
+    "-frames:v", "1", raw,
+  ])
+  await sharp(raw).trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 1 }).png().toFile(out)
+  return out
+}
+// "… presents" ident as one transparent picture, drawn at 2× and scaled down for crisp edges:
+// a gate emblem (bronze ring, orange chevrons, teal glow) beside two stacked lines — STARGATE in
+// bronze, PHOENIX in fiery orange-gold with a glow — and a small teal PRESENTS between hairlines
+async function textMask(text, size, font) {
+  // white text on black, cropped to the letters; used as the alpha of a gradient fill
+  const f = path.join(tmp, `mask-${Math.random().toString(36).slice(2)}.png`)
+  const t = txt(`${path.basename(f)}.txt`, text)
+  execFileSync("ffmpeg", [
+    "-y", "-hide_banner", "-loglevel", "error",
+    "-f", "lavfi", "-i", `color=c=black:s=${Math.ceil(size * text.length * 0.9 + 200)}x${Math.ceil(size * 1.8)}`,
+    "-vf", `drawtext=fontfile='${font}':textfile='${t}':fontsize=${size}:fontcolor=white:x=40:y=${Math.round(size * 0.3)}`,
+    "-frames:v", "1", f,
+  ])
+  const cropped = await sharp(f).trim({ background: "#000", threshold: 8 }).png().toBuffer()
+  return sharp(cropped).extractChannel(0).raw().toBuffer({ resolveWithObject: true })
+}
+async function filled(mask, stops, glow) {
+  // gradient (top → bottom) shown through the text mask, with a dark rim and an optional glow
+  const { width: w, height: h } = mask.info
+  const P = 40 // room for rim and glow
+  const grad = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">` +
+      stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("") +
+      `</linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/></svg>`,
+  )
+  // (sharp applies removeAlpha at the end of a pipeline, so flatten the gradient to RGB first)
+  const rgb = await sharp(grad).removeAlpha().png().toBuffer()
+  const body = await sharp(rgb).joinChannel(mask.data, { raw: { width: w, height: h, channels: 1 } }).png().toBuffer()
+  const padded = (b) => sharp(b).extend({ top: P, bottom: P, left: P, right: P, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+  const alpha = await sharp(mask.data, { raw: { width: w, height: h, channels: 1 } }).extend({ top: P, bottom: P, left: P, right: P, background: "#000000" })
+  const solid = async (rgb, sigma, gain) => {
+    const a = await alpha.clone().blur(sigma).linear(gain, 0).raw().toBuffer()
+    return sharp({ create: { width: w + 2 * P, height: h + 2 * P, channels: 3, background: rgb } })
+      .joinChannel(a, { raw: { width: w + 2 * P, height: h + 2 * P, channels: 1 } })
+      .png()
+      .toBuffer()
+  }
+  const layers = []
+  if (glow) layers.push({ input: await solid(glow, 16, 0.75) })
+  layers.push({ input: await solid({ r: 20, g: 10, b: 2 }, 2.2, 3.5) }) // dark rim
+  layers.push({ input: await padded(body).png().toBuffer() })
+  const out = await sharp({ create: { width: w + 2 * P, height: h + 2 * P, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(layers)
+    .png()
+    .toBuffer()
+  return { buf: out, w: w + 2 * P, h: h + 2 * P, P }
+}
+async function wordmarkPng(wm, i) {
+  const out = path.join(tmp, `wm${i}.png`)
+  const words = String(wm.title ?? "STARGATE PHOENIX").toUpperCase().split(/\s+/)
+  const top = await filled(await textMask(spaced(words[0]), 122, bold), [[0, "#fff1c9"], [0.45, "#e8b25e"], [1, "#7a4a18"]])
+  const bottom = await filled(
+    await textMask(spaced(words.slice(1).join(" ") || ""), 122, bold),
+    [[0, "#ffe9a3"], [0.5, "#ff9a2e"], [1, "#c2410c"]],
+    { r: 255, g: 120, b: 30 },
+  )
+  const sub = await filled(await textMask(spaced(wm.sub ?? "PRESENTS"), 36, medium), [[0, "#bff6ff"], [1, "#4fd9e3"]], { r: 40, g: 200, b: 220 })
+  // emblem: bronze ring, nine orange chevrons, faint teal event-horizon glow
+  const E = 300
+  const chev = [...Array(9)]
+    .map((_, k) => {
+      const a = (k * 40 * Math.PI) / 180
+      const x = 150 + 112 * Math.sin(a)
+      const y = 150 - 112 * Math.cos(a)
+      return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${k * 40})"><polygon points="-24,-20 24,-20 0,18" fill="url(#o)" stroke="#2a1808" stroke-width="4"/><polygon points="-12,-12 12,-12 0,6" fill="#fff3c4" opacity="0.55"/></g>`
+    })
+    .join("")
+  const emblem = await sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${E}" height="${E}"><defs>` +
+        `<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3a6"/><stop offset="0.5" stop-color="#b9782f"/><stop offset="1" stop-color="#5a3510"/></linearGradient>` +
+        `<linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff7a1a"/></linearGradient>` +
+        `<radialGradient id="w"><stop offset="0" stop-color="#7fe8ff" stop-opacity="0.55"/><stop offset="0.7" stop-color="#1aa7c0" stop-opacity="0.25"/><stop offset="1" stop-color="#0b3a48" stop-opacity="0"/></radialGradient>` +
+        `<filter id="gl"><feGaussianBlur stdDeviation="6"/></filter></defs>` +
+        `<circle cx="150" cy="150" r="92" fill="url(#w)"/>` +
+        `<circle cx="150" cy="150" r="112" fill="none" stroke="#2a1808" stroke-width="34"/>` +
+        `<circle cx="150" cy="150" r="112" fill="none" stroke="url(#b)" stroke-width="28"/>` +
+        `<circle cx="150" cy="150" r="96" fill="none" stroke="#7fe8ff" stroke-width="3" opacity="0.8" filter="url(#gl)"/>` +
+        `<circle cx="150" cy="150" r="96" fill="none" stroke="#7fe8ff" stroke-width="2" opacity="0.9"/>` +
+        chev +
+        `</svg>`,
+    ),
+  )
+    .png()
+    .toBuffer()
+  // layout (2× scale): emblem | stacked lines; PRESENTS centred under the lines between hairlines
+  const gap = 34
+  const textW = Math.max(top.w, bottom.w) - 2 * top.P
+  const lineGap = -2 * top.P + 30
+  const textH = top.h + bottom.h + lineGap
+  const blockH = Math.max(E, textH)
+  const tx = E + gap
+  const ty = (blockH - textH) / 2
+  const subY = ty + textH - top.P + 18
+  const Wc = tx + textW + 2 * top.P
+  const Hc = subY + sub.h
+  const lineY = subY + sub.h / 2
+  const lineLen = (textW - (sub.w - 2 * sub.P)) / 2 - 28
+  const hair = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${Wc}" height="${Hc}">` +
+      `<defs><linearGradient id="l" x1="0" x2="1"><stop offset="0" stop-color="#4fd9e3" stop-opacity="0"/><stop offset="1" stop-color="#4fd9e3"/></linearGradient>` +
+      `<linearGradient id="r" x1="0" x2="1"><stop offset="0" stop-color="#4fd9e3"/><stop offset="1" stop-color="#4fd9e3" stop-opacity="0"/></linearGradient></defs>` +
+      `<rect x="${tx + top.P}" y="${lineY - 1.5}" width="${Math.max(0, lineLen)}" height="3" fill="url(#l)"/>` +
+      `<rect x="${tx + top.P + textW - Math.max(0, lineLen)}" y="${lineY - 1.5}" width="${Math.max(0, lineLen)}" height="3" fill="url(#r)"/></svg>`,
+  )
+  const center = (o) => Math.round(tx + top.P + (textW - (o.w - 2 * o.P)) / 2 - o.P)
+  await sharp({ create: { width: Math.ceil(Wc), height: Math.ceil(Hc), channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([
+      { input: emblem, left: 0, top: Math.round((blockH - E) / 2) },
+      { input: top.buf, left: center(top), top: Math.round(ty) },
+      { input: bottom.buf, left: center(bottom), top: Math.round(ty + top.h + lineGap) },
+      { input: hair, left: 0, top: 0 },
+      { input: sub.buf, left: center(sub), top: Math.round(subY) },
+    ])
+    .png()
+    .toFile(out + ".2x.png")
+  const scale = Number(wm.scale ?? 0.4) // 2× drawing → size in the video
+  const meta = await sharp(out + ".2x.png").metadata()
+  await sharp(out + ".2x.png").resize(Math.round(meta.width * scale)).png().toFile(out)
+  return out
+}
+
+// each clip is shown from `start` (its `at`, minus the fade if it fades in) to the next shot's `at`
+const clips = shots.map((s, i) => {
+  const at = Number(s.at)
+  const until = i + 1 < shots.length ? Number(shots[i + 1].at) : END
+  const fadesIn = i > 0 && (s.in ?? "fade") === "fade"
+  // every clip starts and ends on absolute frames of the timeline, so frame rounding never adds
+  // up across many hard cuts (it used to: each cut drifted later by up to half a frame)
+  const startF = Math.round((fadesIn ? at - FADE : at) * FPS)
+  const frames = Math.round(until * FPS) - startF
+  return { ...s, at, until, fadesIn, start: startF / FPS, frames, dur: frames / FPS }
+})
+
+// name side alternates per character, in order of first appearance
+const sides = new Map()
+for (const c of clips) if (c.kind === "shot" && c.name && !sides.has(c.name)) sides.set(c.name, sides.size % 2 === 0)
+
+// filter chain that turns a still picture into a moving camera shot
+function glide(c, frames) {
+  // camera glides over a picture drawn for this shot, along a gentle curve (quadratic Bézier:
+  // from → towards bend → to; points are the view centre as fractions of the picture) while
+  // zooming from zoomFrom to zoomTo. Rendered with ffmpeg's perspective filter, which samples
+  // at sub-pixel positions, so the motion is smooth (zoompan rounds to whole pixels and judders).
+  const pan = c.pan ?? {}
+  const [x0, y0] = pan.from ?? [0.5, 0.5]
+  const [x1, y1] = pan.to ?? [0.5, 0.5]
+  const [bx, by] = pan.bend ?? [(x0 + x1) / 2, (y0 + y1) / 2]
+  const zFrom = Number(c.zoomFrom ?? 1.3)
+  const zTo = Number(c.zoomTo ?? 1.2)
+  // 0 → 1 over the shot, steady speed; the perspective filter counts input frames from 1
+  const k = `min(1,max(0,in-1)/${Math.max(1, frames - 1)})`
+  const bez = (a, b, m) => `((1-${k})*(1-${k})*${a}+2*(1-${k})*${k}*${m}+${k}*${k}*${b})`
+  const z = `(${zFrom}+(${zTo}-${zFrom})*${k})`
+  const cx = bez(x0, x1, bx)
+  const cy = bez(y0, y1, by)
+  const L = `W*(${cx}-0.5/${z})`
+  const R = `W*(${cx}+0.5/${z})`
+  const T = `H*(${cy}-0.5/${z})`
+  const B = `H*(${cy}+0.5/${z})`
+  return (
+    `scale=${W * 2}:${H * 2}:flags=lanczos,format=yuv444p,` +
+    `perspective=x0='${L}':y0='${T}':x1='${R}':y1='${T}':x2='${L}':y2='${B}':x3='${R}':y3='${B}':interpolation=cubic:eval=frame,` +
+    `scale=${W}:${H}:flags=lanczos,`
+  )
+}
+
+// flash = seconds of a flash in the wormhole colour (tl.flashColor) that fades out, starting
+// flashDelay seconds into the shot (0 = on the cut); the picture underneath does not move
+function flashOver(inLbl, outLbl, c) {
+  const d = Number(c.flash)
+  const delay = Number(c.flashDelay ?? 0)
+  return (
+    `color=c=${tl.flashColor ?? "white"}:s=${W}x${H}:r=${FPS}:d=${d},format=rgba,fade=t=out:st=0:d=${d}:alpha=1,` +
+    `setpts=PTS-STARTPTS+${delay}/TB[${outLbl}fl];` +
+    `[${inLbl}][${outLbl}fl]overlay=eof_action=pass,format=yuv420p,settb=1/${FPS}[${outLbl}]`
+  )
+}
+
+const inputs = []
+const chains = []
+const ringInputs = []
+clips.forEach((c, i) => {
+  const frames = c.frames
+  const lbl = `c${i}`
+  if (c.kind === "buildup") {
+    const fadeIn = Number(c.fadeIn ?? 3.2)
+    inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
+    if (c.wordmark)
+      c.icon = {
+        from: Number(c.wordmark.from ?? 1.8),
+        fd: Number(c.wordmark.fade ?? 1.4),
+        png: wordmarkPng(c.wordmark, i),
+        // centred on a point given as fractions of the frame (default: the dark inside of the ring)
+        x: `W*${c.wordmark.x ?? 0.72}-w/2`,
+        y: `H*${c.wordmark.y ?? 0.76}-h/2`,
+      }
+    chains.push(
+      `[${i}:v]${glide(c, frames)}`+
+        `format=yuv420p,fade=t=in:st=0:d=${Math.min(fadeIn, c.dur).toFixed(2)},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.icon ? `${lbl}pre` : lbl}]`,
+    )
+  } else if (c.kind === "shot") {
+    // slow push-in with a slight sideways drift, alternating direction (smooth, sub-pixel)
+    const d = i % 2 ? -1 : 1
+    // the top edge of the picture stays in frame (heads are not cut); the zoom crops the bottom
+    const z0 = 1.03
+    const z1 = 1.03 + 0.035 * c.dur
+    const move = { zoomFrom: z0, zoomTo: z1, pan: { from: [0.5 - 0.012 * d, 0.5 / z0], to: [0.5 + 0.012 * d, 0.5 / z1] }, ...c }
+    let draw = ""
+    if (c.name) {
+      const left = sides.get(c.name)
+      const name = txt(`n${i}.txt`, String(c.label ?? c.name).toUpperCase())
+      // the name is there from the first frame of the shot: it lands with the hard cut to a new
+      // character and stays through that character's other pictures
+      const alpha = "1"
+      draw =
+        `,drawbox=x=0:y=ih-104:w=iw:h=104:color=black@0.45:t=fill` +
+        `,drawbox=x=${left ? "66" : "iw-72"}:y=ih-78:w=6:h=52:color=0xff8a2a:t=fill` +
+        `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=54:fontcolor=white:x=${left ? "88" : "w-tw-88"}:y=h-78:alpha='${alpha}'`
+    }
+    inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
+    chains.push(`[${i}:v]${glide(move, frames)}format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`)
+    if (c.flash) chains.push(flashOver(`${lbl}nf`, lbl, c))
+  } else {
+    // closing title: picture drawn for it with a slow push-in, and the title in the same bronze
+    // capitals as the wordmark, fading in (plain dark background when there is no picture)
+    const appear = (c.fadesIn ? FADE : 0) + Number(c.titleAfter ?? 0.4)
+    c.icon = { from: appear, fd: Number(c.titleFade ?? 1.0), png: titlePng(c.title ?? "STARGATE PHOENIX", i, Number(c.titleSize ?? 68)), x: "(W-w)/2", y: `H*${c.titleY ?? 0.72}-h/2` }
+    if (c.image) inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
+    else inputs.push("-f", "lavfi", "-t", (c.dur + 2 / FPS).toFixed(3), "-i", `color=c=0x04070d:s=${W}x${H}:r=${FPS}`)
+    chains.push(
+      `[${i}:v]${c.image ? glide({ zoomFrom: 1.0, zoomTo: 1.08, ...c }, frames) : ""}format=yuv420p` +
+        `,trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : `${lbl}pre`}]`,
+    )
+    if (c.flash) chains.push(flashOver(`${lbl}nf`, `${lbl}pre`, c))
+  }
+  if (c.icon) {
+    // overlay (wordmark or title) fading in as a whole
+    ringInputs.push(i)
+    chains.push(
+      `[RING${i}]format=rgba,fade=t=in:st=${c.icon.from}:d=${c.icon.fd}:alpha=1[ring${i}];` +
+        `[${lbl}pre][ring${i}]overlay=x=${c.icon.x}:y=${c.icon.y}:eof_action=pass,format=yuv420p,settb=1/${FPS}[${lbl}]`,
+    )
+  }
+})
+
+// ring icon inputs come after the clips; patch their stream index and the icon's x position
+for (const i of ringInputs) {
+  const idx = inputs.filter((x) => x === "-i").length
+  inputs.push("-loop", "1", "-t", clips[i].dur.toFixed(3), "-framerate", String(FPS), "-i", await clips[i].icon.png)
+  for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[RING${i}]`, `[${idx}:v]`)
+}
+
+// join on the absolute timeline: after each step the stream is exactly as long as the next `at`
+let acc = "c0"
+for (let i = 1; i < clips.length; i++) {
+  const out = `j${i}`
+  chains.push(
+    clips[i].fadesIn
+      ? `[${acc}][c${i}]xfade=transition=fade:duration=${FADE}:offset=${clips[i].start.toFixed(3)}[${out}]`
+      : `[${acc}][c${i}]concat=n=2:v=1:a=0,settb=1/${FPS}[${out}]`, // same timebase as xfade expects
+  )
+  acc = out
+}
+if (debug) {
+  // running time + shot number, to line the cuts up with the music
+  const cues = clips.map((c, i) => `between(t,${c.at},${c.until})*${i + 1}`).join("+")
+  chains.push(
+    `[${acc}]drawtext=fontfile='${medium}':text='%{eif\\:t\\:d}.%{eif\\:mod(t*100\\,100)\\:d\\:2} s   shot %{eif\\:${cues.replace(/,/g, "\\,")}\\:d}':` +
+      `fontsize=30:fontcolor=yellow:box=1:boxcolor=black@0.6:boxborderw=8:x=20:y=20[dbg]`,
+  )
+  acc = "dbg"
+}
+chains.push(`[${acc}]null[vout]`)
+
+if (audio) {
+  const audioIdx = inputs.filter((x) => x === "-i").length
+  inputs.push("-i", audio)
+  chains.push(
+    `[${audioIdx}:a]atrim=start=${Number(tl.audioStart ?? 0)}:duration=${END.toFixed(3)},asetpts=PTS-STARTPTS,` +
+      `afade=t=out:st=${(END - 2.5).toFixed(3)}:d=2.5[aout]`,
+  )
+}
+fs.mkdirSync(path.dirname(outFile), { recursive: true })
+console.log(`⟳ Rendering ${clips.length} shots, ${END} s${fast ? " (fast preview)" : ""}${debug ? " with time overlay" : ""}…`)
+execFileSync(
+  "ffmpeg",
+  [
+    "-y", "-hide_banner", "-loglevel", "error",
+    ...inputs,
+    "-filter_complex", chains.join(";"),
+    "-map", "[vout]",
+    ...(audio ? ["-map", "[aout]", "-c:a", "aac", "-b:a", "160k"] : ["-an"]),
+    "-c:v", "libx264", "-preset", fast ? "ultrafast" : "slow", "-crf", fast ? "30" : "24",
+    "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", END.toFixed(3),
+    outFile,
+  ],
+  { stdio: "inherit" },
+)
+// poster for the site: one second into the first character shot (the video starts in darkness)
+if (outFile === path.join(ART, "intro.mp4")) {
+  const first = clips.find((c) => c.kind === "shot")
+  execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-ss", String((first?.at ?? 0) + 1), "-i", outFile, "-frames:v", "1", "-q:v", "3", path.join(ART, "intro.jpg")])
+}
+fs.rmSync(tmp, { recursive: true, force: true })
+const mb = (fs.statSync(outFile).size / 1048576).toFixed(1)
+console.log(`✔ ${path.relative(ROOT, outFile)} (${mb} MB, ${END} s${audio ? ", with audio" : ", silent"})`)

@@ -3,6 +3,35 @@ title: "Vítejte na Phoenixu"
 session: 1
 date: 2026-11-16
 summary: "Na tajnou základnu Phoenix dorazila nová várka rekrutů. Po cvičné přestřelce a hádce na ubikacích měla pětice doprovázet doktora Burka na P1X-774, jenže místnost brány zasáhly výbuchy a jedovatý plyn a bránou museli odejít sami."
+cutscene:
+  - name: "Ala'rak"
+    shot: >-
+      Asi 190 cm vysoký černoch s jizvami po celé tváři, menším strništěm a černým tetováním
+      šakala Anubise na čele. Bývalý Jaffa a služebník Anubise; po velké srážce se zřítil na
+      planetě odboje Jaffů a po probuzení si nic nepamatoval. Trénuje s matokem, pořád ještě
+      trochu nejistý.
+  - name: "Kaeri"
+    shot: >-
+      Mladá Aturenka, vzhledem podobná Noxům, vysoká skoro dva metry, s bledou pletí a
+      šedými vlasy se zelenými copánky. Prochází se jako disneyovská princezna, hladí
+      zvířátka a povídá si s rostlinami. Laskavá, ale žádná pacifistka.
+  - name: "Darven"
+    shot: >-
+      Muž kolem třicítky, krátké černé vlasy, šedozelené oči, lehké strniště a malá jizva pod
+      levou čelistí. Vypadá jako člověk, ale je to Tok'ra se symbiontem Veleshem. Málomluvný,
+      klidný a moudrý zdravotník, který se snaží držet přehled a pomáhat.
+  - name: "Owen"
+    shot: >-
+      Kamera letí nad vchodem do základny Phoenix a nad ruinami Havenu k velkému jezeru.
+      Dramatická hudba, bublinky, z vody se vynoří jedno chapadlo, druhé, třetí… a pak
+      chobotnice v ruce muže se středně dlouhými kudrnatými vlasy a tmavýma očima. „Ty si čo
+      zač? Takú som ešte nevidel.“ Otočí se k břehu, kde ho znuděně pozdraví tým vědců, a zavolá
+      na ně: „Pozrite, čo som našiel!“ Pak se zase ponoří hledat další zvířátka. Doktor Owen Hale se symbiontem Ithrakem.
+  - name: "Jane"
+    shot: >-
+      Někdo se hrabe v motoru helikoptéry. Postava se dramaticky otočí: žena s obličejem
+      umazaným od oleje a vlasy ostříhanými na ježka. Kapitánka amerického letectva, konec
+      dvacítky. Jane Fairfax.
 art:
   - caption: "Technická podpora P1X-774: zkusili jste to vypnout a zapnout?"
     characters: [Jane, Ala'rak, Darven, Kaeri, Owen]
@@ -14,7 +43,7 @@ art:
       gate's chevron lamps light up orange and a blue-teal event horizon bursts open. Darven, pale
       and a bit sick from poisoning, leans on a tree with an inhaler; Kaeri watches the sky
       worriedly; Owen glances back down the forest path.
-  - caption: "Owen si našel kamaráda"
+  - caption: "Owen: „Takovou jsem ještě neviděl.“ Chobotnice: totéž."
     characters: [Owen]
     scene: >-
       A misty lake near the ruins of an ancient settlement. Owen rises waist-deep out of the water,
@@ -36,7 +65,7 @@ art:
       Owen crawls flat on his belly across the dusty concrete floor like a commando in a war film,
       elbows and knees working, cheek almost on the ground, eyes wide, training pistol held out
       in front of him, as a stun bolt zips a hand's width above his back. No other people visible.
-  - caption: "Diplomacie po phoenixovsku: logika, dech a bič"
+  - caption: "Rozum, dech a bič"
     characters: [Emlyn, Owen, Darven, Kaeri, Jane]
     scene: >-
       A big military barracks room with rows of bunk beds. Emlyn, furious, jabs a finger at Owen,

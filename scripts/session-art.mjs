@@ -52,7 +52,7 @@ const opt = (name) => {
   return i >= 0 ? args[i + 1] : undefined
 }
 const flag = (name) => args.includes(name)
-const valued = ["--transcript", "--only", "--prompt", "--out"]
+const valued = ["--transcript", "--only", "--prompt", "--out", "--ref", "--characters"]
 const note = args.find((a, i) => !a.startsWith("--") && !valued.includes(args[i - 1]))
 
 // ── run codex once; returns { threadId, lastMessage } ───────────────────────
@@ -64,6 +64,8 @@ async function codex(prompt, { schema } = {}) {
     fs.writeFileSync(path.join(tmp, "schema.json"), JSON.stringify(schema))
     argv.push("--output-schema", path.join(tmp, "schema.json"))
   }
+  // --ref <picture>: a reference image the drawing must stay consistent with (one-off mode)
+  if (opt("--ref")) argv.push("-i", path.resolve(opt("--ref")))
   argv.push("-")
   const threadId = await new Promise((resolve, reject) => {
     const child = spawn("codex", argv, { stdio: ["pipe", "pipe", "pipe"] })
@@ -147,9 +149,12 @@ if (!note) {
   const p = opt("--prompt")
   const out = opt("--out")
   if (!p || !out)
-    die('Usage: npm run art -- sessions/session-NNN.md [--transcript file] [--plan] [--only N] [--force]\n       npm run art -- --prompt "…" --out file.webp')
+    die('Usage: npm run art -- sessions/session-NNN.md [--transcript file] [--plan] [--only N] [--force]\n       npm run art -- --prompt "…" --out file.webp [--ref reference.webp] [--characters "A,B"]')
   console.log("⟳ Drawing one picture…")
-  await draw(`SCENE:\n${p}`, path.resolve(out))
+  // --characters "A,B": names from sessions/cast.md, drawn as described there
+  const characters = opt("--characters")
+  const scene = characters ? sceneText({ scene: p, characters: characters.split(",").map((n) => n.trim()) }) : `SCENE:\n${p}`
+  await draw(scene, path.resolve(out))
   console.log(`✔ Saved ${out}`)
   process.exit(0)
 }

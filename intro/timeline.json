@@ -1,0 +1,75 @@
+{
+  "fps": 40,
+  "audio": "audio/phoenix-gate.mp3",
+  "audioStart": 0,
+  "fade": 0.12,
+  "end": 58.8,
+  "flashColor": "white",
+  "shots": [
+    { "at": 0, "kind": "buildup", "image": "intro-gate.webp", "fadeIn": 4.6, "zoomFrom": 1.35, "zoomTo": 1.25, "wordmark": {
+        "title": "STARGATE PHOENIX", "sub": "PRESENTS", "from": 1.6, "fade": 2.0 },
+      "pan": {
+        "from": [
+          0.42,
+          0.6
+        ],
+        "bend": [
+          0.47,
+          0.44
+        ],
+        "to": [
+          0.6,
+          0.42
+        ]
+      }
+    },
+    { "at": 4.8, "in": "cut", "kind": "shot", "name": "Ala'rak", "image": "session-001-intro-1.webp", "flash": 0.25 },
+    { "at": 5.95, "in": "cut", "kind": "shot", "name": "Ala'rak", "image": "session-001-intro-alarak-2.webp" },
+    { "at": 7.1, "in": "cut", "kind": "shot", "name": "Ala'rak", "image": "session-001-intro-alarak-3.webp" },
+    { "at": 9.4, "in": "cut", "kind": "shot", "name": "Kaeri", "image": "session-001-intro-2.webp", "flash": 0.25 },
+    { "at": 10.5625, "in": "cut", "kind": "shot", "name": "Kaeri", "image": "session-001-intro-kaeri-2.webp" },
+    { "at": 11.725, "in": "cut", "kind": "shot", "name": "Kaeri", "image": "session-001-intro-kaeri-3.webp" },
+    { "at": 14.05, "in": "cut", "kind": "shot", "name": "Darven", "image": "session-001-intro-3.webp", "flash": 0.25 },
+    { "at": 15.2125, "in": "cut", "kind": "shot", "name": "Darven", "image": "session-001-intro-darven-2.webp" },
+    { "at": 16.375, "in": "cut", "kind": "shot", "name": "Darven", "image": "session-001-intro-darven-3.webp" },
+    { "at": 18.7, "in": "cut", "kind": "shot", "name": "Owen", "image": "session-001-2.webp", "flash": 0.25, "label": "Dr. Owen Hale" },
+    { "at": 19.8625, "in": "cut", "kind": "shot", "name": "Owen", "image": "session-001-intro-owen-2.webp", "label": "Dr. Owen Hale" },
+    { "at": 21.025, "in": "cut", "kind": "shot", "name": "Owen", "image": "session-001-intro-owen-3.webp", "label": "Dr. Owen Hale" },
+    { "at": 23.35, "in": "cut", "kind": "shot", "name": "Jane", "image": "session-001-intro-4.webp", "flash": 0.25, "label": "Capt. Jane Fairfax" },
+    { "at": 24.5125, "in": "cut", "kind": "shot", "name": "Jane", "image": "session-001-intro-jane-2.webp", "label": "Capt. Jane Fairfax" },
+    { "at": 25.675, "in": "cut", "kind": "shot", "name": "Jane", "image": "session-001-intro-jane-3.webp", "label": "Capt. Jane Fairfax" },
+    { "at": 27.95, "in": "cut", "kind": "shot", "image": "intro-team-01.webp", "flash": 0.25 },
+    { "at": 30.2375, "in": "cut", "kind": "shot", "image": "intro-team-02.webp" },
+    { "at": 32.525, "in": "cut", "kind": "shot", "image": "intro-team-a.webp" },
+    { "at": 34.8125, "in": "cut", "kind": "shot", "image": "intro-team-03.webp" },
+    { "at": 36.528125, "in": "cut", "kind": "shot", "image": "intro-unas.webp", "flash": 0.25 },
+    { "at": 37.1, "in": "cut", "kind": "shot", "image": "intro-team-b.webp" },
+    { "at": 38.25625, "in": "cut", "kind": "shot", "image": "intro-team-c.webp" },
+    { "at": 39.4125, "in": "cut", "kind": "shot", "image": "intro-team-d.webp" },
+    { "at": 41.725, "in": "cut", "kind": "shot", "image": "intro-team-e.webp" },
+    { "at": 42.88125, "in": "cut", "kind": "shot", "image": "intro-team-f.webp" },
+    { "at": 44.0375, "in": "cut", "kind": "shot", "image": "intro-team-04.webp" },
+    { "at": 46.35, "in": "cut", "kind": "shot", "image": "intro-team-05.webp" },
+    { "at": 48.6625, "in": "cut", "kind": "shot", "image": "intro-team-g.webp" },
+    { "at": 50.975, "in": "cut", "kind": "shot", "image": "intro-team-06.webp" },
+    { "at": 52.13125, "in": "cut", "kind": "shot", "image": "intro-team-07.webp" },
+    { "at": 53.2875, "in": "cut", "kind": "shot", "image": "intro-team-h.webp" },
+    { "at": 53.865625, "in": "cut", "kind": "shot", "image": "intro-team-08.webp" },
+    { "at": 54.44375, "in": "cut", "kind": "shot", "image": "intro-team-09.webp" },
+    { "at": 55.021875, "in": "cut", "kind": "shot", "image": "intro-team-10.webp" },
+    { "at": 55.6, "in": "cut", "kind": "title", "image": "intro-title.webp", "pan": {
+        "from": [
+          0.5, 0.5
+        ], "to": [
+          0.5, 0.5
+        ] },
+      "zoomFrom": 1.0,
+      "zoomTo": 1.06,
+      "titleY": 0.8,
+      "flash": 0.5,
+      "titleAfter": 0,
+      "titleFade": 0.05,
+      "titleSize": 76
+    }
+  ]
+}

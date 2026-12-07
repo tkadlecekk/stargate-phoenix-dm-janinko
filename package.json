@@ -1,7 +1,7 @@
 {
   "name": "stargate-phoenix-dm-janinko",
   "private": true,
-  "description": "Stargate Phoenix — session logs and session art",
+  "description": "Stargate Phoenix \u2014 session logs and session art",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -10,7 +10,8 @@
     "build": "node src/build.mjs",
     "preview": "node src/serve.mjs",
     "dev": "node src/serve.mjs --drafts",
-    "art": "node scripts/session-art.mjs"
+    "art": "node scripts/session-art.mjs",
+    "intro": "node scripts/intro-video.mjs"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",
