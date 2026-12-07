@@ -27,6 +27,9 @@ import sharp from "sharp"
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ART_DIR = path.join(ROOT, "sessions", "art")
 const STYLE = fs.readFileSync(path.join(ROOT, "scripts", "art-style.md"), "utf8").trim()
+// the one gate design: a picture plus its description, attached only to scenes at the gate
+const GATE_REF = path.join(ROOT, "sessions", "art", "intro-gate.webp")
+const GATE_TEXT = fs.readFileSync(path.join(ROOT, "scripts", "art-gate.md"), "utf8").trim()
 const CAST = parseCast(fs.readFileSync(path.join(ROOT, "sessions", "cast.md"), "utf8"))
 const TIMEOUT_MS = 15 * 60 * 1000
 const NO_TOOLS = "Do not invoke skills, sub-agents, `claude`, or any shell command. Do not create, read or edit files."
@@ -53,10 +56,13 @@ const opt = (name) => {
 }
 const flag = (name) => args.includes(name)
 const valued = ["--transcript", "--only", "--prompt", "--out", "--ref", "--characters"]
+// a scene at the gate: forced with --gate / --no-gate, otherwise read from the scene text
+const atGate = (scene) =>
+  flag("--gate") ? true : flag("--no-gate") ? false : /\b(gate|dial|DHD|dial-home|event horizon|wormhole)\b/i.test(scene)
 const note = args.find((a, i) => !a.startsWith("--") && !valued.includes(args[i - 1]))
 
 // ── run codex once; returns { threadId, lastMessage } ───────────────────────
-async function codex(prompt, { schema } = {}) {
+async function codex(prompt, { schema, images = [] } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sg-art-"))
   const last = path.join(tmp, "last.txt")
   const argv = ["exec", "--json", "--skip-git-repo-check", "-s", "read-only", "--cd", tmp, "-o", last]
@@ -64,8 +70,7 @@ async function codex(prompt, { schema } = {}) {
     fs.writeFileSync(path.join(tmp, "schema.json"), JSON.stringify(schema))
     argv.push("--output-schema", path.join(tmp, "schema.json"))
   }
-  // --ref <picture>: a reference image the drawing must stay consistent with (one-off mode)
-  if (opt("--ref")) argv.push("-i", path.resolve(opt("--ref")))
+  for (const img of images) argv.push("-i", img)
   argv.push("-")
   const threadId = await new Promise((resolve, reject) => {
     const child = spawn("codex", argv, { stdio: ["pipe", "pipe", "pipe"] })
@@ -105,6 +110,10 @@ async function codex(prompt, { schema } = {}) {
 
 // ── draw one picture ────────────────────────────────────────────────────────
 async function draw(scene, outFile) {
+  // --ref a.webp[,b.webp]: pictures the drawing must stay consistent with (one-off mode)
+  const refs = opt("--ref") ? opt("--ref").split(",").map((f) => path.resolve(f.trim())) : []
+  const gate = atGate(scene)
+  const images = gate ? [...refs, GATE_REF] : refs
   const prompt = `You are producing one illustration for a tabletop RPG campaign journal website.
 
 Use your built-in image generation tool to create exactly ONE image, landscape 16:9.
@@ -115,8 +124,8 @@ ${scene}
 
 ART DIRECTION (always applies):
 ${STYLE}
-`
-  const { threadId } = await codex(prompt)
+${gate ? `\n${GATE_TEXT}\n` : ""}`
+  const { threadId } = await codex(prompt, { images })
   const imgDir = path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), ".codex"), "generated_images", threadId)
   const imgs = fs.existsSync(imgDir)
     ? fs
@@ -149,7 +158,7 @@ if (!note) {
   const p = opt("--prompt")
   const out = opt("--out")
   if (!p || !out)
-    die('Usage: npm run art -- sessions/session-NNN.md [--transcript file] [--plan] [--only N] [--force]\n       npm run art -- --prompt "…" --out file.webp [--ref reference.webp] [--characters "A,B"]')
+    die('Usage: npm run art -- sessions/session-NNN.md [--transcript file] [--plan] [--only N] [--force]\n       npm run art -- --prompt "…" --out file.webp [--ref a.webp[,b.webp]] [--characters "A,B"] [--gate|--no-gate]')
   console.log("⟳ Drawing one picture…")
   // --characters "A,B": names from sessions/cast.md, drawn as described there
   const characters = opt("--characters")

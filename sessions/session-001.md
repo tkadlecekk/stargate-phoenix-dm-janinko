@@ -77,8 +77,8 @@ art:
     characters: [Darven, Kaeri, Owen, Jane, Ala'rak]
     scene: >-
       Inside a looted prefab metal field camp, everything thrown around. Darven sits on an
-      overturned crate, pale and dizzy, staring cross-eyed at two completely identical inhalers in
-      his hands, with a pile of more identical inhalers spilling from a medkit at his feet. Around
+      overturned crate, pale and dizzy, looking from one to the other of two completely identical
+      inhalers in his hands with a baffled frown (normal straight gaze, eyes not crossed), with a pile of more identical inhalers spilling from a medkit at his feet. Around
       him Kaeri, Owen, Jane and Ala'rak all exaggeratedly demonstrate slow deep breathing at him,
       hands on chests, smug and amused.
   - caption: "Projev byl kvalitní. Publikum špatné."

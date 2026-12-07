@@ -13,3 +13,10 @@ false-god oppressors.
 - Characters are original: no actors' likenesses and no existing fictional characters.
 - No text, captions, speech bubbles, letters or numbers, no logos, no insignia of real
   organisations, no watermark, no frame or border.
+- A ring gate appears ONLY when the scene takes place at the gate. Never one in the background
+  for decoration, never more than ONE in a picture, and no ring-shaped arches or portals that
+  could be mistaken for one.
+- EXPRESSIONS fit the moment and differ between characters: tense, focused, exhausted, worried,
+  annoyed, wary or deadpan where the situation calls for it. Not everyone smiles; in danger,
+  storms, escapes and hard marches nobody grins. Smiles and laughter only where the scene is
+  actually funny or happy, and even then not on every face.
