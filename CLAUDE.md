@@ -1,37 +1,31 @@
-# Stargate Phoenix campaign journal — instructions for Claude
+# Stargate Phoenix session logs — instructions for Claude
 
-Quartz 5 site (full Quartz copy in this repo). Content = Markdown in `content/`. Site language:
-Czech prose, English "terminal" labels (section names, callout titles). Read `README.md` first.
+A tiny custom static site: `sessions/*.md` → `src/build.mjs` → `dist/` → GitHub Pages.
+The site has only two things: session logs and their AI session art. Read `README.md` first.
+Czech prose; English only in small "terminal" labels. This repo does NOT use any dance-diary
+pipeline: edit, commit and push to `main` directly.
 
-## After a session: turning raw notes into the archive
+## Turning raw notes into a session log
 
-Input: the user's raw notes (any form). Output, in one commit:
-
-1. **Session note** `content/sessions/session-NNN.md` from `content/templates/session.md`
-   (3-digit number, `session:` and `date:` set, title `Session NNN — <krátký název>`).
-   Fill every section; drop a section only if it has nothing. Keep the user's facts. Never invent
-   plot, names, or rules outcomes. If something is unclear, leave `TODO:` and tell the user.
-2. **Link everything**: every NPC, planet, faction, technology, mission mentioned gets a `[[wikilink]]`.
-   For each target that does not exist yet, create its page from the matching template
-   (`npc`, `planet`, `faction`, `technology`, `mission`, `intel`) in the right folder.
-   For each existing one, append what this session revealed and a `- [[session-NNN]]: …` line.
-3. **Intelligence**: new clues and hypotheses go to `content/intelligence/`; mark resolved ones.
-4. **Timeline**: add a row to `content/timeline.md`.
-5. **Home**: put the session at the top of "Recent activity" in `content/index.md` (keep ~5 items).
-6. **Personal journal**: only if the user gives an in-character entry. Never write the character's
-   voice on your own.
-7. **Session art**: set `art_prompt:` only if the user wants a specific scene, then run
-   `npm run art -- content/sessions/session-NNN.md` (1–3 min; needs `codex` logged in).
-   Look at the resulting image; if it shows text/logos or misses the scene, regenerate (add the
-   overwrite flag described in `scripts/session-art.mjs`).
-8. **Verify** with `npm run preview` → `http://localhost:8080/stargate-phoenix-janinko/`: the session
-   page renders, the image shows, no link is broken. Then commit and push to `main`.
+1. Create `sessions/session-NNN.md` from `templates/session.md` (3-digit number). Fill `title`
+   (short, evocative), `session`, `date` (real play date), `summary` (1–2 sentences for the home
+   page card), optionally `ingame`.
+2. The log body is the user's notes EXACTLY as given: same bullets, same wording, same order,
+   as a Markdown list. Never rewrite, restyle, shorten, merge or "fix" them. If a transcript
+   contradicts a note, tell the user and change it only when they say so.
+3. Fill only the frontmatter yourself (`title`, `summary`); ask if unsure.
+4. Session art: up to 10 pictures, the cover + the funniest moments. `npm run art -- sessions/session-NNN.md`
+   (add `--transcript <file>` if there is one) plans them into the log's `art:` list and draws
+   them (1–3 min each, needs `codex` logged in). Each item lists EXACTLY the characters in the
+   picture (fewer than were there is fine for a joke, never more). Look at every image; wrong
+   people count, text or logos ⇒ redraw with `--only N`. New characters: add them to
+   `sessions/cast.md` first. Transcripts stay local (`transcripts/` is git-ignored).
+5. Check with `npm run dev` → `http://localhost:8080/stargate-phoenix-janinko/`. When the user
+   approves, remove `draft: true`, commit, push.
 
 ## Rules
 
-- Everything here is **public** (public repo + GitHub Pages). Warn before writing anything that looks
-  private or a spoiler for other players.
-- Filenames: lowercase-kebab-case ASCII (`planet-p3x-123.md`), human title in `title:` frontmatter.
-- No official Stargate logos, screenshots or show artwork; original images only (session art).
-- Do not edit Quartz internals (`quartz/` except `quartz/styles/custom.scss` and `quartz/static/`)
-  unless asked. Upgrading Quartz: `npx quartz upgrade`.
+- Everything is public. Warn before publishing anything that looks private or a spoiler.
+- Every link in the output stays relative (the site lives under `/stargate-phoenix-janinko/`).
+- No official Stargate logos, screenshots or show artwork; original art only.
+- Dates are formatted in UTC (`cs-CZ`) so local and CI builds are identical.

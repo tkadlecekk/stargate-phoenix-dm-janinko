@@ -1,77 +1,63 @@
-# Stargate Phoenix — Phoenix Command
+# Stargate Phoenix — session logs
 
-Neoficiální deník kampaně **Stargate Phoenix** (D&D). Statický web z Markdownu postavený na
-[Quartz 5](https://quartz.jzhao.xyz) (v5.4.2, celá kopie je v repozitáři), publikovaný na
-GitHub Pages: **https://tkadlecekk.github.io/stargate-phoenix-janinko/**
+Neoficiální deník kampaně **Stargate Phoenix** (D&D): zápisky z herních sezení a ke každému
+session art vygenerovaný AI ze zápisu. Vlastní malý generátor statického webu (Node.js),
+publikovaný na GitHub Pages: **https://tkadlecekk.github.io/stargate-phoenix-janinko/**
 
-> ⚠️ Web i repozitář jsou **veřejné**. Nepiš sem nic, co nemá vidět kdokoli s odkazem
-> (spoilery pro ostatní hráče, soukromé věci).
+> ⚠️ Web i repozitář jsou **veřejné**.
 
-## Lokální náhled (stejný výstup jako na GitHub Pages)
+## Spuštění na localhostu
 
-Potřebuješ Node.js ≥ 22.22 (`node -v`).
+Potřebuješ Node.js 22 nebo novější.
 
 ```bash
-npm ci                       # jednou po naklonování
-npx quartz plugin install    # jednou po naklonování (pluginy podle quartz.lock.json)
-npm run preview              # build + server + auto-reload
+npm ci              # jednou po naklonování
+npm run preview     # přesně to, co bude na GitHub Pages
+npm run dev         # totéž + zobrazí i návrhy (draft: true)
 ```
 
 Otevři **http://localhost:8080/stargate-phoenix-janinko/**. Web běží pod stejnou cestou jako na
-GitHubu, takže odkazy a obrázky se chovají stejně. GitHub Actions spouští stejný `npx quartz build`
-nad stejnou kopií Quartz a stejným lockfilem pluginů.
+GitHubu a sám se přestaví, když změníš zápis nebo styl; stačí obnovit stránku. `Ctrl+C` ukončí.
 
 ## Nové sezení
 
-1. Zkopíruj `content/templates/session.md` → `content/sessions/session-002.md` (číslo na 3 místa).
-2. Vyplň zápis. Postavy, planety a frakce odkazuj jako `[[Jméno]]`; nové stránky zakládej
-   ze šablon v `content/templates/` (npc, planet, faction, mission, technology, intel).
-3. Vygeneruj session art (viz níže).
-4. Doplň řádek do `content/timeline.md` a do „Recent activity“ na `content/index.md`.
-5. `git commit` + `git push` → GitHub Actions web za pár minut nasadí.
+1. Zkopíruj `templates/session.md` → `sessions/session-002.md` (číslo na 3 místa).
+2. Vyplň `title`, `session`, `date`, `summary` a vlož zápisky (odrážky, jak je máš).
+3. Vygeneruj session art: `npm run art -- sessions/session-002.md` (viz níže)
+4. Podívej se na výsledek (`npm run dev`), pak smaž řádek `draft: true`.
+5. `git add -A && git commit -m "Session 002" && git push` → web se za ~1 minutu aktualizuje.
 
-Nebo to celé nech na Claude Code: dej mu surové poznámky, postup má v `CLAUDE.md`.
-
-## Session art (ChatGPT)
+## Session art
 
 ```bash
-npm run art -- content/sessions/session-001.md     # vygeneruje a vloží do zápisu
+npm run art -- sessions/session-002.md
+npm run art -- sessions/session-002.md --transcript transcripts/session-002.txt
 ```
 
-Přidáním přepínače `--force` za cestu vygeneruješ novou verzi (přepíše starou).
+K sezení patří 3–10 obrázků: titulní (nejsilnější moment) a nejvtipnější momenty.
 
-Skript pošle zadání do ChatGPT image modelu přes **Codex CLI** (přihlášený tvým ChatGPT účtem,
-`codex login`), uloží `content/assets/sessions/session-001.webp`, nastaví `art:` ve frontmatteru
-a vloží obrázek mezi značky `<!-- session-art:start/end -->`.
+1. ChatGPT přečte zápis (a volitelně přepis) a vybere scény. Výběr zapíše do zápisu jako seznam
+   `art:` (popisek, **přesný seznam postav na obrázku**, popis scény). Můžeš ho upravit.
+2. Každou scénu nakreslí ChatGPT (image model přes Codex CLI přihlášený tvým ChatGPT účtem,
+   `codex login`) do `sessions/art/session-002-1.webp`, `-2.webp`, …
 
-- Scénu určuje `art_prompt:` ve frontmatteru zápisu. Když je prázdný, ChatGPT si sám vybere
-  nejsilnější moment ze zápisu.
-- Jednotný styl všech obrázků je v `scripts/art-style.md`.
-- Libovolný jiný obrázek: `npm run art -- --prompt "…" --out content/assets/neco.webp`.
+- Vzhled postav: `sessions/cast.md` (posílá se s každým obrázkem, aby postavy vypadaly stejně).
+- Jednotný styl: `scripts/art-style.md`.
+- Jeden obrázek znovu: `--only 3`. Nový výběr scén: `--plan`. Všechny znovu: přepínač `--force`.
+- Přepisy si dávej do `transcripts/`: složka je v `.gitignore`, na GitHub se nedostane.
 
 ## Struktura
 
 | Cesta | Obsah |
 | --- | --- |
-| `content/index.md` | Úvodní stránka (Phoenix Command) |
-| `content/sessions/` | Zápisky ze sezení |
-| `content/missions/` | Hlášení z misí |
-| `content/personnel/` | Hráčské postavy a NPC |
-| `content/planets/` | Planety, adresy bran, základny |
-| `content/factions/` | Frakce |
-| `content/technology/` | Technologie a artefakty |
-| `content/intelligence/` | Informace, hypotézy, záhady |
-| `content/personal-journal/` | Osobní deník medika |
-| `content/timeline.md` | Časová osa |
-| `content/templates/` | Šablony (nepublikují se) |
-| `content/assets/` | Obrázky |
-| `quartz.config.yaml` | Konfigurace webu (název, barvy, fonty, pluginy) |
-| `quartz/styles/custom.scss` | Vzhled Phoenix Command |
-| `quartz/static/` | Favicon, obrázek pro sdílení odkazů |
-| `design/icon.svg` | Zdroj faviconu |
-| `scripts/` | Generátor session art |
-
-Speciální bloky: `> [!briefing]`, `> [!classified]`, `> [!medical]`; adresa brány
-`<span class="gate-address">…</span>`. Stránka s `draft: true` ve frontmatteru se nepublikuje.
-
-Funguje i jako Obsidian vault: otevři složku `content/`.
+| `sessions/session-NNN.md` | Zápisky ze sezení |
+| `sessions/art/session-NNN-K.webp` | Session art (1 = titulní, další = galerie) |
+| `sessions/cast.md` | Vzhled postav pro session art |
+| `templates/session.md` | Šablona nového zápisu |
+| `src/build.mjs` | Generátor webu → `dist/` |
+| `src/style.css` | Vzhled |
+| `src/carousel.js` | Karusel session art |
+| `src/serve.mjs` | Lokální náhled |
+| `scripts/session-art.mjs` | Generátor session art |
+| `design/icon.svg` | Favicon (prstenec brány) |
+| `.github/workflows/deploy.yml` | Build a nasazení při pushi do `main` |
