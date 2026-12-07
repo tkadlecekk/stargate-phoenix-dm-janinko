@@ -16,6 +16,13 @@ import { fileURLToPath } from "node:url"
 import matter from "gray-matter"
 import { Marked } from "marked"
 import sharp from "sharp"
+import { createHash } from "node:crypto"
+
+// content hash of each asset, appended to its URL: GitHub Pages caches files for 10 minutes, so
+// without it a browser can pair a new page with a stale stylesheet right after a deploy
+const ASSET_V = Object.fromEntries(
+  ["style.css", "carousel.js"].map((f) => [f, createHash("sha256").update(fs.readFileSync(new URL(f, import.meta.url))).digest("hex").slice(0, 10)]),
+)
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const SESSIONS = path.join(ROOT, "sessions")
@@ -91,7 +98,7 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}">\n<meta name="t
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&family=Oxanium:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="${root}assets/style.css">
+<link rel="stylesheet" href="${root}assets/style.css?v=${ASSET_V["style.css"]}">
 </head>
 <body class="${bodyClass}">
 <div class="stars" aria-hidden="true"></div>
@@ -196,7 +203,7 @@ ${s.images
   )
   .join("\n")}
 </ol>
-<script src="${root}assets/carousel.js" defer></script>
+<script src="${root}assets/carousel.js?v=${ASSET_V["carousel.js"]}" defer></script>
 </aside>`
     : ""
 }

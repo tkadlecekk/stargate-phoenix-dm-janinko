@@ -7,7 +7,15 @@ for (const root of document.querySelectorAll("[data-carousel]")) {
   const link = root.querySelector("[data-main-link]")
   const caption = root.querySelector("[data-caption]")
   const pos = root.querySelector("[data-pos]")
+  const prev = root.querySelector("[data-prev]")
+  const next = root.querySelector("[data-next]")
   let current = 0
+
+  // no wrap-around: the arrows stop at the first and the last picture
+  const arrows = () => {
+    prev.disabled = current === 0
+    next.disabled = current === thumbs.length - 1
+  }
 
   // warm the browser cache so switching is instant
   const preload = (i) => {
@@ -19,7 +27,8 @@ for (const root of document.querySelectorAll("[data-carousel]")) {
   }
 
   function show(i) {
-    current = (i + thumbs.length) % thumbs.length
+    if (i < 0 || i >= thumbs.length || i === current) return
+    current = i
     const t = thumbs[current]
     img.src = t.dataset.full
     img.alt = t.dataset.caption
@@ -32,8 +41,9 @@ for (const root of document.querySelectorAll("[data-carousel]")) {
     const li = t.parentElement
     const left = strip.scrollLeft + (li.getBoundingClientRect().left - strip.getBoundingClientRect().left) - (strip.clientWidth - li.offsetWidth) / 2
     strip.scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+    arrows()
     preload(current + 1)
-    preload(current - 1 < 0 ? thumbs.length - 1 : current - 1)
+    preload(current - 1)
   }
 
   thumbs.forEach((t, i) =>
@@ -42,8 +52,8 @@ for (const root of document.querySelectorAll("[data-carousel]")) {
       show(i)
     }),
   )
-  root.querySelector("[data-prev]").addEventListener("click", () => show(current - 1))
-  root.querySelector("[data-next]").addEventListener("click", () => show(current + 1))
+  prev.addEventListener("click", () => show(current - 1))
+  next.addEventListener("click", () => show(current + 1))
 
   // keyboard ← → anywhere on the page (except while typing)
   document.addEventListener("keydown", (e) => {
@@ -65,6 +75,6 @@ for (const root of document.querySelectorAll("[data-carousel]")) {
     if (Math.abs(dx) > 40) show(current + (dx < 0 ? 1 : -1))
   })
 
+  arrows()
   preload(1)
-  preload(thumbs.length - 1)
 }

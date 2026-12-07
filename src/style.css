@@ -570,7 +570,11 @@ main.empty {
   width: 45%;
   height: 45%;
 }
-.carousel-arrow:hover,
+.carousel-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.carousel-arrow:not(:disabled):hover,
 .carousel-arrow:focus-visible {
   background: rgba(4, 7, 13, 0.85);
   border-color: var(--chevron);
@@ -612,6 +616,17 @@ main.empty {
   height: auto;
   aspect-ratio: 16 / 9;
   object-fit: cover;
+}
+
+/* wide screens: the picture and its thumbnails are exactly as wide as the text, and the arrows
+   sit outside that width (below 1000px there is no room beside the text, so they stay inside) */
+@media (min-width: 1000px) {
+  .carousel-view {
+    margin-inline: calc(-1 * (2.4rem + 0.7rem));
+  }
+  .carousel-thumbs {
+    margin-inline: 0;
+  }
 }
 
 .prose {
