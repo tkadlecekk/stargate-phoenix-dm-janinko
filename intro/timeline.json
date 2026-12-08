@@ -289,5 +289,19 @@
       "titleFade": 0.05,
       "titleSize": 76
     }
-  ]
+  ],
+  "titles": {
+    "Ala'rak": "Jaffa",
+    "Kaeri": "Aturenka",
+    "Darven": "Tok'ra",
+    "Owen": "Tok'ra",
+    "Jane": "Human"
+  },
+  "logo": {
+    "image": "intro/logo.png",
+    "corner": "tr",
+    "height": 0.075,
+    "margin": 0.024,
+    "opacity": 0.6
+  }
 }

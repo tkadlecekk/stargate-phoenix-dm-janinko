@@ -14,6 +14,9 @@
 //                       (40 fps = 25 ms steps)
 //   fade                length of a cross-fade (seconds)
 //   end                 total length of the video (seconds)
+//   titles              { name: small title shown above that character's name, e.g. "Jaffa" }
+//   logo                { image, corner "tr"|"tl", height (share of the frame width), margin,
+//                         opacity }: campaign logo in a corner from the first shot to the title
 //   shots[]             in order; each one runs from its `at` until the next shot's `at`:
 //     at                start time in the video (seconds) — move this to move a cut
 //     in                "cut" (hard cut at `at`) or "fade" (cross-fade that finishes at `at`)
@@ -341,14 +344,19 @@ clips.forEach((c, i) => {
     let draw = ""
     if (c.name) {
       const left = sides.get(c.name)
+      // name tag, no panel: a small spaced orange title above the big name, a slanted orange
+      // slash beside them; a soft dark shadow keeps both readable on any picture. It is there
+      // from the first frame of the shot (it lands with the hard cut to a new character).
       const name = txt(`n${i}.txt`, String(c.label ?? c.name).toUpperCase())
-      // the name is there from the first frame of the shot: it lands with the hard cut to a new
-      // character and stays through that character's other pictures
-      const alpha = "1"
+      const title = (tl.titles ?? {})[c.name]
+      const shade = `shadowcolor=black@0.75:shadowx=2:shadowy=2:borderw=2:bordercolor=black@0.3`
+      const ink = (x) => (left ? String(x) : `w-tw-${x}`)
       draw =
-        `,drawbox=x=0:y=ih-104:w=iw:h=104:color=black@0.45:t=fill` +
-        `,drawbox=x=${left ? "66" : "iw-72"}:y=ih-78:w=6:h=52:color=0xff8a2a:t=fill` +
-        `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=54:fontcolor=white:x=${left ? "88" : "w-tw-88"}:y=h-78:alpha='${alpha}'`
+        `,drawtext=fontfile='${bold}':text='/':fontsize=118:fontcolor=0xff8a2a:${shade}:x=${left ? 52 : "w-tw-52"}:y=h-152` +
+        (title
+          ? `,drawtext=fontfile='${medium}':textfile='${txt(`t${i}.txt`, String(title).toUpperCase().split("").join("\u2009"))}':fontsize=24:fontcolor=0xff8a2a:${shade}:x=${ink(116)}:y=h-142`
+          : "") +
+        `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=66:fontcolor=white:${shade}:x=${ink(114)}:y=h-112`
     }
     inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
     chains.push(`[${i}:v]${glide(move, frames)}format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`)
@@ -393,6 +401,23 @@ for (let i = 1; i < clips.length; i++) {
       : `[${acc}][c${i}]concat=n=2:v=1:a=0,settb=1/${FPS}[${out}]`, // same timebase as xfade expects
   )
   acc = out
+}
+if (tl.logo) {
+  // campaign logo in a corner, like a TV channel bug: on every picture between the opening
+  // (which carries the wordmark) and the closing title (which is the phoenix gate itself)
+  const lg = tl.logo
+  const first = clips.find((c) => c.kind === "shot")
+  const last = clips.find((c) => c.kind === "title")
+  const logoIdx = inputs.filter((x) => x === "-i").length
+  inputs.push("-loop", "1", "-framerate", String(FPS), "-t", END.toFixed(3), "-i", path.join(ROOT, lg.image))
+  const h = Math.round(W * Number(lg.height ?? 0.075)) // as a share of the frame WIDTH
+  const m = Math.round(W * Number(lg.margin ?? 0.024))
+  const x = (lg.corner ?? "tr").endsWith("r") ? `W-w-${m}` : String(m)
+  chains.push(
+    `[${logoIdx}:v]scale=-2:${h},format=rgba,colorchannelmixer=aa=${Number(lg.opacity ?? 0.6)}[logo];` +
+      `[${acc}][logo]overlay=x=${x}:y=${m}:enable='between(t,${first.at},${last ? last.at : END})':eof_action=pass,format=yuv420p,settb=1/${FPS}[lg]`,
+  )
+  acc = "lg"
 }
 if (debug) {
   // running time + shot number, to line the cuts up with the music
