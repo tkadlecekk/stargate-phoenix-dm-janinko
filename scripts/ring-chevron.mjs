@@ -109,12 +109,32 @@ const leg = (inner, outer, a, b) => (u, f) => {
 // measured on the ORIGINAL picture (the visible flat face of each leg, from a luminance map; the
 // lock's outline is no guide - the plate overlaps the right leg and the outline takes in the dark
 // outer flank), checked by drawing the lines over a 5x enlargement
-const LEGS = [
+const EDGES = [
   // the right leg: inner edge x = 148 + 0.60 (y - 125), outer edge x = 175.5 + 0.51 (y - 125)
-  leg([[148, 125], [0.6, 1]], [[175.5, 125], [0.51, 1]], [157.9, 118], [192.1, 180]),
+  [[[148, 125], [0.6, 1]], [[175.5, 125], [0.51, 1]]],
   // the bottom leg: inner (top) edge y = 185 + 0.045 (x - 80), outer edge y = 210 - 0.017 (x - 80)
-  leg([[80, 185], [1, 0.045]], [[80, 210], [1, -0.017]], [95, 197.7], [178, 198.75]),
+  [[[80, 185], [1, 0.045]], [[80, 210], [1, -0.017]]],
 ]
+const LEGS = [
+  leg(...EDGES[0], [157.9, 118], [192.1, 180]),
+  leg(...EDGES[1], [95, 197.7], [178, 198.75]),
+]
+// gate-style slits: each runs parallel to the gate's outer rim (square to the chevron's radial
+// axis), from one long edge of the leg to the other, so a slit on one leg lines up with its
+// partner on the other. r is the distance along the outward axis; the outermost slit sits at
+// R_OUT (inside the bolts) and the rest step inwards by `pitch`.
+const OUTWARD = [Math.sin((C * Math.PI) / 180), -Math.cos((C * Math.PI) / 180)]
+const dot = (p, q) => p[0] * q[0] + p[1] * q[1]
+const R_OUT = -197
+const cut = (i, r) => EDGES[i].map(([p, d]) => { const t = (r - dot(p, OUTWARD)) / dot(d, OUTWARD); return [p[0] + d[0] * t, p[1] + d[1] * t] })
+const rim = (i, { n = 6, pitch = 5, half = 1.2, half2 = half, start = 0, m = 0.03, gamma = 1, split = 0, double = 0, alt = 0 }) =>
+  [...Array(n).keys()].flatMap((k) => {
+    const t = n > 1 ? k / (n - 1) : 0, r = R_OUT - start - pitch * (n - 1) * t ** gamma, h = half + (half2 - half) * t
+    const [pi, po] = cut(i, r), at = (f) => [pi[0] + (po[0] - pi[0]) * f, pi[1] + (po[1] - pi[1]) * f]
+    const mm = alt && k % 2 ? alt : m
+    const one = (dr) => { const [qi, qo] = cut(i, r + dr), a2 = (f) => [qi[0] + (qo[0] - qi[0]) * f, qi[1] + (qo[1] - qi[1]) * f]; return split ? [seg(a2(mm), a2(0.5 - split), h), seg(a2(0.5 + split), a2(1 - mm), h)] : [seg(a2(mm), a2(1 - mm), h)] }
+    return double ? [...one(-double / 2), ...one(double / 2)] : one(0)
+  })
 const seg = (a, b, half) => [...a, ...b, half]
 const along = (leg, f, count, len, half) => [...Array(count).keys()].map((n) => { const s = (n + 0.5) / count - len / 2; return seg(leg(s, f), leg(s + len, f), half) })
 const across = (leg, count, f0, f1, half) => [...Array(count).keys()].map((n) => { const u = (n + 0.5) / count; return seg(leg(u, f0), leg(u, f1), half) })
@@ -135,6 +155,36 @@ const DESIGNS = {
   8: (L) => [seg(L(0.06, 0.3), L(0.94, 0.3), 1.1), seg(L(0.06, 0.62), L(0.94, 0.62), 1.1)], // two thin strips
   9: (L) => marks(L, 3, 1.2), // three small arrow marks pointing along the leg
   10: (L) => along(L, 0.44, 2, 0.36, 2.8), // two long capsules
+  21: (L, i) => rim(i, { n: 6, pitch: 5, half: 1.2 }),
+  22: (L, i) => rim(i, { n: 6, pitch: 4.5, half: 1.4 }),
+  23: (L, i) => rim(i, { n: 6, pitch: 6, half: 1.0 }),
+  24: (L, i) => rim(i, { n: 5, pitch: 6, half: 1.4 }),
+  25: (L, i) => rim(i, { n: 5, pitch: 7, half: 1.8 }),
+  26: (L, i) => rim(i, { n: 7, pitch: 4.5, half: 1.1 }),
+  27: (L, i) => rim(i, { n: 7, pitch: 5.5, half: 1.3 }),
+  28: (L, i) => rim(i, { n: 8, pitch: 4, half: 1.0 }),
+  29: (L, i) => rim(i, { n: 8, pitch: 5, half: 1.2 }),
+  30: (L, i) => rim(i, { n: 9, pitch: 4, half: 0.9 }),
+  31: (L, i) => rim(i, { n: 10, pitch: 3.6, half: 0.8 }),
+  32: (L, i) => rim(i, { n: 6, pitch: 5, half: 1.2, m: 0.12 }),
+  33: (L, i) => rim(i, { n: 6, pitch: 5, half: 1.2, start: 8 }),
+  34: (L, i) => rim(i, { n: 6, pitch: 5, half: 1.2, start: -3 }),
+  35: (L, i) => rim(i, { n: 6, pitch: 5, half: 1.6, half2: 0.8 }),
+  36: (L, i) => rim(i, { n: 6, pitch: 5, half: 0.8, half2: 1.6 }),
+  37: (L, i) => rim(i, { n: 6, pitch: 6, half: 1.2, gamma: 1.6 }),
+  38: (L, i) => rim(i, { n: 8, pitch: 5.5, half: 1.0 }),
+  39: (L, i) => rim(i, { n: 4, pitch: 8, half: 2.4 }),
+  40: (L, i) => rim(i, { n: 12, pitch: 3, half: 0.6 }),
+  41: (L, i) => rim(i, { n: 6, pitch: 6, half: 0.55, double: 2.2 }),
+  42: (L, i) => rim(i, { n: 6, pitch: 5, half: 1.2, alt: 0.22 }),
+  43: (L, i) => rim(i, { n: 6, pitch: 5, half: 1.2, split: 0.06 }),
+  44: (L, i) => rim(i, { n: 7, pitch: 5, half: 1.5 }),
+  45: (L, i) => rim(i, { n: 5, pitch: 5, half: 1.0 }),
+  46: (L, i) => rim(i, { n: 6, pitch: 4, half: 1.5 }),
+  47: (L, i) => rim(i, { n: 8, pitch: 4.5, half: 1.4 }),
+  48: (L, i) => rim(i, { n: 7, pitch: 4, half: 1.0 }),
+  49: (L, i) => rim(i, { n: 6, pitch: 5.5, half: 1.6 }),
+  50: (L, i) => rim(i, { n: 9, pitch: 4.5, half: 1.0 }),
   11: (L) => slits(L, { n: 9 }),
   12: (L) => slits(L, { n: 12, u1: 0.6, half: 0.6 }),
   13: (L) => slits(L, { n: 7, u1: 0.5, f0: 0.15, f1: 0.85, half: 1.0 }),
@@ -147,7 +197,7 @@ const DESIGNS = {
   20: (L) => slits(L, { n: 14, u1: 0.6, f0: 0.18, f1: 0.82, half: 0.5 }), // very fine
 }
 const DESIGN = process.env.LIGHT_DESIGN || "1"
-const LIGHTS = LEGS.flatMap((L) => DESIGNS[DESIGN](L))
+const LIGHTS = LEGS.flatMap((L, i) => DESIGNS[DESIGN](L, i))
 const segDist = (px, py, [x1, y1, x2, y2]) => {
   const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy, u = l2 ? Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / l2)) : 0
   return Math.hypot(px - x1 - u * vx, py - y1 - u * vy)
