@@ -447,26 +447,39 @@ clips.forEach((c, i) => {
     // parallax.near = { anchor, grow }: a nearest plane (<image>-near.png) growing faster still
     // parallax.focus = true: the surroundings go out of focus over the shot (a rack focus onto the
     //   subject), crossfading the plate into <image>-plate-blur.webp
-    // flicker = true: a light in the picture flickers - the picture blends between
-    //   <image>-dim.webp and <image>-lit.webp (scripts/fx-layers.mjs light) by an irregular wave
+    // flicker = "flicker" (or true) | "pulse" | "lightning": a light in the picture flickers,
+    //   pulses slowly, or flashes twice like lightning - the picture blends between
+    //   <image>-dim.webp and <image>-lit.webp (scripts/fx-layers.mjs light; for a parallax shot
+    //   made from the plate: <image>-plate-dim/-lit.webp)
+    // fog = { speed }: a band of mist (<image>-fog.png, fx-layers.mjs fog) drifting sideways at
+    //   `speed` px/s of the picture, behind the subject
     const px = c.parallax
     const stem = c.image.replace(/\.[^.]+$/, "")
     const loopIn = (tag, image) => {
       extraInputs.push({ tag: `${tag}${i}`, image, dur: c.dur })
       return `[XIN:${tag}${i}]`
     }
-    const first = px ? `${stem}-plate.webp` : c.flicker ? `${stem}-dim.webp` : c.image
+    const lightStem = px ? `${stem}-plate` : stem
+    const first = c.flicker ? `${lightStem}-dim.webp` : px ? `${stem}-plate.webp` : c.image
     inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, first))
     let base = `[${i}:v]`
     const pre = []
     if (c.flicker) {
-      const f = `clip(0.55+0.22*sin(T*19)+0.13*sin(T*37+1.3)+0.1*sin(T*61+2.1),0,1)`
-      pre.push(`${base}format=gbrp[${lbl}fa];${loopIn("lit", `${stem}-lit.webp`)}format=gbrp[${lbl}fb];[${lbl}fa][${lbl}fb]blend=all_expr='A+(B-A)*${f}'[${lbl}fl]`)
+      const a = (c.dur * 0.35).toFixed(3), b = (c.dur * 0.35 + 0.14).toFixed(3)
+      const f = {
+        pulse: `(0.5-0.5*cos(2*PI*T*0.85))`,
+        lightning: `clip(exp(-pow((T-${a})/0.035,2))+0.75*exp(-pow((T-${b})/0.03,2)),0,1)`,
+      }[c.flicker] ?? `clip(0.55+0.22*sin(T*19)+0.13*sin(T*37+1.3)+0.1*sin(T*61+2.1),0,1)`
+      pre.push(`${base}format=gbrp[${lbl}fa];${loopIn("lit", `${lightStem}-lit.webp`)}format=gbrp[${lbl}fb];[${lbl}fa][${lbl}fb]blend=all_expr='A+(B-A)*${f}'[${lbl}fl]`)
       base = `[${lbl}fl]`
     }
     if (px?.focus) {
       pre.push(`${base}format=gbrp[${lbl}ra];${loopIn("blur", `${stem}-plate-blur.webp`)}format=gbrp[${lbl}rb];[${lbl}ra][${lbl}rb]blend=all_expr='A+(B-A)*min(1,T/${c.dur})'[${lbl}rf]`)
       base = `[${lbl}rf]`
+    }
+    if (c.fog) {
+      pre.push(`${loopIn("fog", `${stem}-fog.png`)}format=rgba[${lbl}fo];${base}[${lbl}fo]overlay=x='-t*${Number(c.fog.speed ?? 60)}':y=0:format=auto[${lbl}fgd]`)
+      base = `[${lbl}fgd]`
     }
     const tail = `format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`
     if (px) {

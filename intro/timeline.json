@@ -49,15 +49,15 @@
         "image": "intro-ring-track.png",
         "x": 250,
         "y": 105,
-        "speed": -7.4233,
+        "speed": -7.785,
         "stop": {
-          "at": 2.55,
+          "at": 2.45,
           "ease": 0.8
         },
         "restart": {
-          "at": 3.97,
+          "at": 3.87,
           "ease": 0.8,
-          "speed": 7.4233
+          "speed": 7.785
         }
       },
       "chevron": {
@@ -72,7 +72,7 @@
           -0.5585
         ],
         "open": {
-          "at": 2.6,
+          "at": 2.5,
           "up": 0.15,
           "hold": 1.05,
           "down": 0.12,
@@ -81,13 +81,13 @@
         },
         "lights": {
           "image": "intro-ring-chevron-lights.png",
-          "on": 2.6,
-          "off": 3.8,
+          "on": 2.5,
+          "off": 3.7,
           "fade": 0.06
         },
         "light": {
-          "at": 2.6,
-          "off": 3.8,
+          "at": 2.5,
+          "off": 3.7,
           "fade": 0.06
         }
       }
@@ -98,14 +98,31 @@
       "kind": "shot",
       "name": "Ala'rak",
       "image": "session-001-intro-1.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.6,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 5.95,
       "in": "cut",
       "kind": "shot",
       "name": "Ala'rak",
-      "image": "session-001-intro-alarak-2.webp"
+      "image": "session-001-intro-alarak-2.webp",
+      "parallax": {
+        "anchor": [
+          0.3,
+          0.8
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 70
+      }
     },
     {
       "at": 7.1,
@@ -148,14 +165,31 @@
       "in": "cut",
       "kind": "shot",
       "name": "Kaeri",
-      "image": "session-001-intro-kaeri-2.webp"
+      "image": "session-001-intro-kaeri-2.webp",
+      "parallax": {
+        "anchor": [
+          0.26,
+          0.83
+        ],
+        "grow": 0.03
+      }
     },
     {
       "at": 11.725,
       "in": "cut",
       "kind": "shot",
       "name": "Kaeri",
-      "image": "session-001-intro-kaeri-3.webp"
+      "image": "session-001-intro-kaeri-3.webp",
+      "parallax": {
+        "anchor": [
+          0.6,
+          1.0
+        ],
+        "grow": 0.03
+      },
+      "fog": {
+        "speed": 90
+      }
     },
     {
       "at": 14.05,
@@ -177,7 +211,15 @@
       "in": "cut",
       "kind": "shot",
       "name": "Darven",
-      "image": "session-001-intro-darven-2.webp"
+      "image": "session-001-intro-darven-2.webp",
+      "parallax": {
+        "anchor": [
+          0.2,
+          1.0
+        ],
+        "grow": 0.03
+      },
+      "flicker": "pulse"
     },
     {
       "at": 16.375,
@@ -194,7 +236,14 @@
       "name": "Owen",
       "image": "session-001-2.webp",
       "flash": 0.25,
-      "label": "Dr. Owen Hale"
+      "label": "Dr. Owen Hale",
+      "parallax": {
+        "anchor": [
+          0.55,
+          1.0
+        ],
+        "grow": 0.03
+      }
     },
     {
       "at": 19.8625,
@@ -210,7 +259,10 @@
       "kind": "shot",
       "name": "Owen",
       "image": "session-001-intro-owen-3.webp",
-      "label": "Dr. Owen Hale"
+      "label": "Dr. Owen Hale",
+      "fog": {
+        "speed": 50
+      }
     },
     {
       "at": 23.35,
@@ -235,7 +287,15 @@
       "kind": "shot",
       "name": "Jane",
       "image": "session-001-intro-jane-2.webp",
-      "label": "Capt. Jane Fairfax"
+      "label": "Capt. Jane Fairfax",
+      "parallax": {
+        "anchor": [
+          0.45,
+          0.95
+        ],
+        "grow": 0.025
+      },
+      "flicker": "pulse"
     },
     {
       "at": 25.675,
@@ -243,7 +303,15 @@
       "kind": "shot",
       "name": "Jane",
       "image": "session-001-intro-jane-3.webp",
-      "label": "Capt. Jane Fairfax"
+      "label": "Capt. Jane Fairfax",
+      "parallax": {
+        "anchor": [
+          0.5,
+          0.8
+        ],
+        "grow": 0.025
+      },
+      "flicker": "lightning"
     },
     {
       "at": 27.95,
