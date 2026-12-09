@@ -56,8 +56,8 @@
         },
         "restart": {
           "at": 3.97,
-          "ease": 0.45,
-          "speed": 9
+          "ease": 0.8,
+          "speed": 7.4233
         }
       },
       "chevron": {
