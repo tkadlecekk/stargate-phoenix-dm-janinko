@@ -11,8 +11,8 @@
       "kind": "buildup",
       "image": "intro-ring.webp",
       "fadeIn": 4.6,
-      "zoomFrom": 2.47,
-      "zoomTo": 2.47,
+      "zoomFrom": 6,
+      "zoomTo": 6,
       "wordmark": {
         "title": "STARGATE PHOENIX",
         "sub": "PRESENTS",
@@ -32,7 +32,7 @@
             1.04444
           ],
           "from": -55,
-          "to": -15
+          "to": -42
         }
       }
     },
