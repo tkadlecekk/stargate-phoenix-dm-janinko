@@ -119,6 +119,11 @@ const seg = (a, b, half) => [...a, ...b, half]
 const along = (leg, f, count, len, half) => [...Array(count).keys()].map((n) => { const s = (n + 0.5) / count - len / 2; return seg(leg(s, f), leg(s + len, f), half) })
 const across = (leg, count, f0, f1, half) => [...Array(count).keys()].map((n) => { const u = (n + 0.5) / count; return seg(leg(u, f0), leg(u, f1), half) })
 const marks = (leg, count, half) => [...Array(count).keys()].flatMap((n) => { const u = (n + 0.5) / count; return [seg(leg(u - 0.06, 0.2), leg(u + 0.04, 0.45), half), seg(leg(u + 0.04, 0.45), leg(u - 0.06, 0.7), half)] })
+// transverse slits from the leg's outer (wide) end towards its middle: n slits over u0..u1 (gamma > 1
+// packs them tighter at the outer end), each from f0 to f1 across the leg at the first slit, easing
+// to g0..g1 at the last
+const slits = (L, { u0 = 0.03, u1 = 0.55, n = 9, f0 = 0.2, f1 = 0.8, g0 = f0, g1 = f1, half = 0.8, gamma = 1 }) =>
+  [...Array(n).keys()].map((k) => { const t = n > 1 ? k / (n - 1) : 0, u = u0 + (u1 - u0) * t ** gamma; return seg(L(u, f0 + (g0 - f0) * t), L(u, f1 + (g1 - f1) * t), half) })
 const DESIGNS = {
   1: (L) => along(L, 0.44, 3, 0.22, 2.6), // three capsules, a little towards the V's inside
   2: (L) => along(L, 0.5, 3, 0.22, 2.6), // three capsules, dead centre
@@ -130,6 +135,16 @@ const DESIGNS = {
   8: (L) => [seg(L(0.06, 0.3), L(0.94, 0.3), 1.1), seg(L(0.06, 0.62), L(0.94, 0.62), 1.1)], // two thin strips
   9: (L) => marks(L, 3, 1.2), // three small arrow marks pointing along the leg
   10: (L) => along(L, 0.44, 2, 0.36, 2.8), // two long capsules
+  11: (L) => slits(L, { n: 9 }),
+  12: (L) => slits(L, { n: 12, u1: 0.6, half: 0.6 }),
+  13: (L) => slits(L, { n: 7, u1: 0.5, f0: 0.15, f1: 0.85, half: 1.0 }),
+  14: (L) => slits(L, { n: 10, u1: 0.6, f0: 0.12, f1: 0.88, g0: 0.32, g1: 0.68 }), // shortening towards the middle
+  15: (L) => slits(L, { n: 10, u1: 0.62, gamma: 1.5 }), // tighter at the outer end
+  16: (L) => [...slits(L, { n: 9, f0: 0.14, f1: 0.44, half: 0.7 }), ...slits(L, { n: 9, f0: 0.56, f1: 0.86, half: 0.7 })], // two columns
+  17: (L) => slits(L, { n: 8, f0: 0.08, f1: 0.92, half: 0.9 }), // nearly the full width
+  18: (L) => slits(L, { n: 11, u1: 0.65, f0: 0.25, f1: 0.75, half: 0.7 }),
+  19: (L) => slits(L, { n: 8, u1: 0.5, half: 1.2 }), // fewer, bolder
+  20: (L) => slits(L, { n: 14, u1: 0.6, f0: 0.18, f1: 0.82, half: 0.5 }), // very fine
 }
 const DESIGN = process.env.LIGHT_DESIGN || "1"
 const LIGHTS = LEGS.flatMap((L) => DESIGNS[DESIGN](L))
