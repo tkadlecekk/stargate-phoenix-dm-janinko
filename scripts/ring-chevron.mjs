@@ -2,7 +2,8 @@
 // the same box (all laid at the same x, y over the picture):
 //   intro-ring-chevron-bed.png  what lies under the chevron (the outer ring copied from beside it),
 //                               so the chevron can move without leaving a hole
-//   intro-ring-chevron.png      the chevron itself
+//   intro-ring-chevron-plate.png the lamp plate inside the V (stays put)
+//   intro-ring-chevron.png      the lock: the V around the plate (moves)
 //   intro-ring-chevron-lamp.png the chevron's lamp lit (orange), with a soft glow
 // Usage: node scripts/ring-chevron.mjs [debug.png]
 import { createRequire } from "node:module"
@@ -16,6 +17,8 @@ const X0 = 215, Y0 = 330, BW = 258, BH = 278
 // the two bars of the V and the lamp plate between them, up to the gate's outer rim
 const CHEVRON = [[137, 110], [155, 82], [172, 65], [190, 96], [186, 106], [210, 185], [217, 206], [210, 214], [150, 219], [100, 227], [52, 241], [45, 234], [60, 209], [77, 186], [85, 180]]
 const LAMP = [[136, 125], [100, 178], [173, 183]]
+// the fixed lamp plate inside the V, up to the bars' inner edges; the rest of CHEVRON is the lock
+const PLATE = [[137, 113], [86, 182], [185, 190]]
 const BESIDE = 7.2 // the bed is copied from this many degrees beside the chevron, on the same side
 const svgPoly = (poly, fill) => `<polygon points="${poly.map(([x, y]) => `${x},${y}`).join(" ")}" fill="${fill}"/>`
 const { data, info } = await sharp(ART + "intro-ring.webp").removeAlpha().raw().toBuffer({ resolveWithObject: true })
@@ -38,6 +41,8 @@ const bedA = chevA
 const LC = [0, 1].map((k) => LAMP.reduce((s, p) => s + p[k], 0) / LAMP.length)
 const LR = Math.max(...LAMP.map(([x, y]) => Math.hypot(x - LC[0], y - LC[1])))
 const lampA = await mask(LAMP, 0, 1.2)
+const plateA = await mask(PLATE, 0, 0.6)
+const plate = Buffer.alloc(BW * BH * 4)
 const chev = Buffer.alloc(BW * BH * 4), bed = Buffer.alloc(BW * BH * 4), lamp = Buffer.alloc(BW * BH * 4)
 for (let j = 0; j < BH; j++)
   for (let i = 0; i < BW; i++) {
@@ -45,7 +50,9 @@ for (let j = 0; j < BH; j++)
     if (x < 0 || y < 0 || x >= W || y >= H) continue
     const src = (y * W + x) * 3
     // chevron: the picture under the mask
-    chev[o] = data[src]; chev[o + 1] = data[src + 1]; chev[o + 2] = data[src + 2]; chev[o + 3] = chevA[m]
+    // the lock: the V's bars, without the plate; the plate stays put
+    chev[o] = data[src]; chev[o + 1] = data[src + 1]; chev[o + 2] = data[src + 2]; chev[o + 3] = Math.round(chevA[m] * (1 - plateA[m] / 255))
+    plate[o] = data[src]; plate[o + 1] = data[src + 1]; plate[o + 2] = data[src + 2]; plate[o + 3] = Math.min(chevA[m], plateA[m])
     // bed: the same radius, BESIDE degrees further out on the same side of the centre line
     const dx = x - CX, dy = y - CY, r = Math.hypot(dx, dy)
     const a = (Math.atan2(dx, -dy) * 180) / Math.PI
@@ -76,6 +83,7 @@ for (let m = 0; m < BW * BH; m++) {
 }
 const raw = { raw: { width: BW, height: BH, channels: 4 } }
 await sharp(chev, raw).png().toFile(ART + "intro-ring-chevron.png")
+await sharp(plate, raw).png().toFile(ART + "intro-ring-chevron-plate.png")
 await sharp(bed, raw).png().toFile(ART + "intro-ring-chevron-bed.png")
 await sharp(lampOut, raw).png().toFile(ART + "intro-ring-chevron-lamp.png")
 // the chevron's outward direction (for the renderer's move), per pixel of travel
@@ -89,7 +97,7 @@ if (DEBUG) {
     crop,
     await sharp(magenta).composite([{ input: ART + "intro-ring-chevron.png" }]).png().toBuffer(),
     await sharp(crop).composite([{ input: ART + "intro-ring-chevron-bed.png" }]).png().toBuffer(),
-    await sharp(crop).composite([{ input: ART + "intro-ring-chevron-bed.png" }, { input: ART + "intro-ring-chevron.png", left: Math.round(14 * Math.sin(t)) + 0, top: Math.round(-14 * Math.cos(t)) + 0 }]).png().toBuffer(),
+    await sharp(crop).composite([{ input: ART + "intro-ring-chevron-bed.png" }, { input: ART + "intro-ring-chevron-plate.png" }, { input: ART + "intro-ring-chevron.png", left: Math.round(14 * Math.sin(t)) + 0, top: Math.round(-14 * Math.cos(t)) + 0 }]).png().toBuffer(),
     await sharp(crop).composite([{ input: ART + "intro-ring-chevron-lamp.png" }]).png().toBuffer(),
   ]
   await sharp({ create: { width: BW * 5 + 40, height: BH, channels: 3, background: "#222" } })

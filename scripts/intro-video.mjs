@@ -32,8 +32,8 @@
 //                       dial = { image, x, y, speed, stop, restart }: a turning layer (the gate's
 //                       symbol track); stop = { at, ease } brakes to a halt by `at` over `ease` s,
 //                       restart = { at, ease, speed } speeds up again to `speed` (degrees/s),
-//                       chevron = { x, y, bed, image, lamp, outward, open, light }: three layers in
-//                       one box at x, y: bed (under the chevron), image (the chevron, lifted along
+//                       chevron = { x, y, bed, plate, image, lamp, outward, open, light }: layers in
+//                       one box at x, y: bed (under the chevron), plate (fixed), image (the lock, lifted along
 //                       outward [dx, dy] by open = { at, up, hold, down, dist } and dropped back),
 //                       lamp (faded in by light = { at, fade }),
 //                       zoomFrom/zoomTo = zoom at start/end (1 = whole picture),
@@ -377,8 +377,9 @@ clips.forEach((c, i) => {
       const f = `if(lt(t,${a}),0,if(lt(t,${b}),((t-${a})/${o.up})*((t-${a})/${o.up})*(3-2*(t-${a})/${o.up}),if(lt(t,${h}),1,if(lt(t,${e}),1-((t-${h})/${o.down})*((t-${h})/${o.down}),0))))`
       const [ux, uy] = ch.outward
       chains.push(
+        (ch.plate ? `${extra("plate", ch.plate)}format=rgba[plate${i}];${src}[plate${i}]overlay=x=${Number(ch.x)}:y=${Number(ch.y)}:format=auto[plated${i}];` : "") +
         `${extra("chev", ch.image)}format=rgba[chev${i}];` +
-          `${src}[chev${i}]overlay=x='${ch.x}+${ux * Number(o.dist)}*(${f})':y='${ch.y}+${uy * Number(o.dist)}*(${f})':format=auto[chevd${i}];` +
+          `${ch.plate ? `[plated${i}]` : src}[chev${i}]overlay=x='${ch.x}+${ux * Number(o.dist)}*(${f})':y='${ch.y}+${uy * Number(o.dist)}*(${f})':format=auto[chevd${i}];` +
           `${extra("lamp", ch.lamp)}format=rgba,fade=t=in:st=${Number(ch.light.at)}:d=${Number(ch.light.fade)}:alpha=1[lamp${i}];` +
           `[chevd${i}][lamp${i}]overlay=x=${Number(ch.x)}:y=${Number(ch.y)}:format=auto[lit${i}]`,
       )

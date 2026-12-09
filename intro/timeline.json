@@ -64,6 +64,7 @@
         "x": 215,
         "y": 330,
         "bed": "intro-ring-chevron-bed.png",
+        "plate": "intro-ring-chevron-plate.png",
         "image": "intro-ring-chevron.png",
         "lamp": "intro-ring-chevron-lamp.png",
         "outward": [
