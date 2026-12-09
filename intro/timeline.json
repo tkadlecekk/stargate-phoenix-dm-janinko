@@ -55,7 +55,7 @@
           "ease": 0.8
         },
         "restart": {
-          "at": 3.67,
+          "at": 3.91,
           "ease": 0.8,
           "speed": 8.627
         }
@@ -73,21 +73,21 @@
         ],
         "open": {
           "at": 2.3,
-          "up": 0.15,
-          "hold": 1.05,
-          "down": 0.12,
+          "up": 0.45,
+          "hold": 0.75,
+          "down": 0.36,
           "dist": -10,
           "inner": -10
         },
         "lights": {
           "image": "intro-ring-chevron-lights.png",
-          "on": 2.3,
-          "off": 3.5,
+          "on": 2.5,
+          "off": 3.7,
           "fade": 0.06
         },
         "light": {
-          "at": 2.3,
-          "off": 3.5,
+          "at": 2.5,
+          "off": 3.7,
           "fade": 0.06
         }
       }
