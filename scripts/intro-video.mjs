@@ -20,12 +20,14 @@
 //   prefix              a finished clip played before the intro (e.g. intro/prefix.mp4); its
 //                       sound is brought to the loudness of the soundtrack. Shot times stay
 //                       relative to the intro itself.
+//   prefixGap           seconds of black and silence between the prefix and the intro
 //   shots[]             in order; each one runs from its `at` until the next shot's `at`:
 //     at                start time in the video (seconds) — move this to move a cut
 //     in                "cut" (hard cut at `at`) or "fade" (cross-fade that finishes at `at`)
 //     kind              "buildup" (camera glides over a picture drawn for this shot, out of
 //                       darkness; fadeIn = seconds out of darkness, pan = { from, bend, to } view
-//                       centre as [x, y] fractions of the picture along a gentle curve,
+//                       centre as [x, y] fractions of the picture along a gentle curve, or
+//                       pan = { arc: { centre, radius, from, to } } along a circle (see glide),
 //                       zoomFrom/zoomTo = zoom at start/end (1 = whole picture),
 //                       wordmark = { title, sub, from, fade, x, y, scale }: TV-style
 //                       "… presents" ident (emblem + STARGATE / PHOENIX + PRESENTS) centred at
@@ -266,8 +268,17 @@ function glide(c, frames) {
   const k = `min(1,max(0,in-1)/${Math.max(1, frames - 1)})`
   const bez = (a, b, m) => `((1-${k})*(1-${k})*${a}+2*(1-${k})*${k}*${m}+${k}*${k}*${b})`
   const z = `(${zFrom}+(${zTo}-${zFrom})*${k})`
-  const cx = bez(x0, x1, bx)
-  const cy = bez(y0, y1, by)
+  let cx = bez(x0, x1, bx)
+  let cy = bez(y0, y1, by)
+  if (pan.arc) {
+    // along a circle instead (the camera follows the arc of the gate): centre and radius as
+    // fractions of the picture (radius [x of the width, y of the height]); angles in degrees on
+    // a clock face, clockwise from 12 o'clock (10 o'clock = -60, 11 o'clock = -30), at even speed
+    const { centre: [ax, ay], radius: [rx, ry], from: a0, to: a1 } = pan.arc
+    const a = `((${a0})+((${a1})-(${a0}))*${k})*PI/180`
+    cx = `(${ax}+${rx}*sin(${a}))`
+    cy = `(${ay}-${ry}*cos(${a}))`
+  }
   const L = `W*(${cx}-0.5/${z})`
   const R = `W*(${cx}+0.5/${z})`
   const T = `H*(${cy}-0.5/${z})`
@@ -433,14 +444,15 @@ if (tl.prefix) {
   // whole frames of the intro's rate, so the sound after the join stays in step with the picture
   const raw = Number(spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", pf], { encoding: "utf8" }).stdout.trim())
   const pframes = Math.floor(raw * FPS)
-  const pdur = pframes / FPS
+  const gapFrames = Math.round(Number(tl.prefixGap ?? 0) * FPS)
+  const pdur = (pframes + gapFrames) / FPS
   const limited = (g) => `aresample=44100,aformat=channel_layouts=stereo,volume=${g.toFixed(2)}dB,alimiter=limit=0.89:level=false`
   const gain = audio ? loudness(audio, Number(tl.audioStart ?? 0), END) - loudness(pf) : 0
-  console.log(`⟳ Prefix ${tl.prefix}: ${pdur.toFixed(2)} s, sound ${gain >= 0 ? "+" : ""}${gain.toFixed(1)} dB to match the soundtrack`)
+  console.log(`⟳ Prefix ${tl.prefix}: ${(pframes / FPS).toFixed(2)} s + ${(gapFrames / FPS).toFixed(2)} s black, sound ${gain >= 0 ? "+" : ""}${gain.toFixed(1)} dB to match the soundtrack`)
   const idx = inputs.filter((x) => x === "-i").length
   inputs.push("-i", pf)
   chains.push(
-    `[${idx}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${FPS},format=yuv420p,trim=end_frame=${pframes},setpts=PTS-STARTPTS[pv];` +
+    `[${idx}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${FPS},format=yuv420p,trim=end_frame=${pframes},setpts=PTS-STARTPTS,tpad=stop=${gapFrames}:stop_mode=add:color=black[pv];` +
       `[${idx}:a]${limited(gain)},apad,atrim=duration=${pdur},asetpts=PTS-STARTPTS[pa];` +
       `[vout]null[iv];[aout]anull[ia];[pv][pa][iv][ia]concat=n=2:v=1:a=1[pvout][paout]`,
   )
