@@ -11,8 +11,8 @@
       "kind": "buildup",
       "image": "intro-gate.webp",
       "fadeIn": 4.6,
-      "zoomFrom": 2.3,
-      "zoomTo": 2.0,
+      "zoomFrom": 2.6,
+      "zoomTo": 2.6,
       "wordmark": {
         "title": "STARGATE PHOENIX",
         "sub": "PRESENTS",
@@ -21,12 +21,16 @@
       },
       "pan": {
         "from": [
-          0.24,
-          0.62
+          0.192,
+          0.5125
+        ],
+        "bend": [
+          0.3336,
+          0.365
         ],
         "to": [
-          0.56,
-          0.33
+          0.5,
+          0.3625
         ]
       }
     },
@@ -182,7 +186,8 @@
       "at": 37.1,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-b.webp"
+      "image": "intro-team-b.webp",
+      "flash": 0.25
     },
     {
       "at": 38.25625,
