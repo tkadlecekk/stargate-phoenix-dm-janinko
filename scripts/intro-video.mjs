@@ -444,18 +444,42 @@ clips.forEach((c, i) => {
     // parallax = { anchor, grow }: the picture split by scripts/parallax-layers.mjs into its
     // surroundings (<image>-plate.webp) and the subject (<image>-fg.png); the subject grows by
     // `grow` about `anchor` over the shot on top of the camera move, so it stands out a little
+    // parallax.near = { anchor, grow }: a nearest plane (<image>-near.png) growing faster still
+    // parallax.focus = true: the surroundings go out of focus over the shot (a rack focus onto the
+    //   subject), crossfading the plate into <image>-plate-blur.webp
+    // flicker = true: a light in the picture flickers - the picture blends between
+    //   <image>-dim.webp and <image>-lit.webp (scripts/fx-layers.mjs light) by an irregular wave
     const px = c.parallax
     const stem = c.image.replace(/\.[^.]+$/, "")
-    inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, px ? `${stem}-plate.webp` : c.image))
+    const loopIn = (tag, image) => {
+      extraInputs.push({ tag: `${tag}${i}`, image, dur: c.dur })
+      return `[XIN:${tag}${i}]`
+    }
+    const first = px ? `${stem}-plate.webp` : c.flicker ? `${stem}-dim.webp` : c.image
+    inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, first))
+    let base = `[${i}:v]`
+    const pre = []
+    if (c.flicker) {
+      const f = `clip(0.55+0.22*sin(T*19)+0.13*sin(T*37+1.3)+0.1*sin(T*61+2.1),0,1)`
+      pre.push(`${base}format=gbrp[${lbl}fa];${loopIn("lit", `${stem}-lit.webp`)}format=gbrp[${lbl}fb];[${lbl}fa][${lbl}fb]blend=all_expr='A+(B-A)*${f}'[${lbl}fl]`)
+      base = `[${lbl}fl]`
+    }
+    if (px?.focus) {
+      pre.push(`${base}format=gbrp[${lbl}ra];${loopIn("blur", `${stem}-plate-blur.webp`)}format=gbrp[${lbl}rb];[${lbl}ra][${lbl}rb]blend=all_expr='A+(B-A)*min(1,T/${c.dur})'[${lbl}rf]`)
+      base = `[${lbl}rf]`
+    }
+    const tail = `format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`
     if (px) {
-      chains.push(
-        `[${i}:v]${glide(move, frames)}format=yuv444p[${lbl}bg];` +
-          `[XIN:fg${i}]format=rgba,${glide(move, frames, px)}format=yuva444p[${lbl}fg];` +
-          `[${lbl}bg][${lbl}fg]overlay=format=auto,format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`,
-      )
-      extraInputs.push({ tag: `fg${i}`, image: `${stem}-fg.png`, dur: c.dur })
-    } else
-    chains.push(`[${i}:v]${glide(move, frames)}format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`)
+      let g = `${pre.length ? pre.join(";") + ";" : ""}${base}${glide(move, frames)}format=yuv444p[${lbl}bg];` +
+        `${loopIn("fg", `${stem}-fg.png`)}format=rgba,${glide(move, frames, px)}format=yuva444p[${lbl}fg];` +
+        `[${lbl}bg][${lbl}fg]overlay=format=auto[${lbl}sub]`
+      let cur = `[${lbl}sub]`
+      if (px.near) {
+        g += `;${loopIn("near", `${stem}-near.png`)}format=rgba,${glide(move, frames, px.near)}format=yuva444p[${lbl}nr];${cur}[${lbl}nr]overlay=format=auto[${lbl}nd]`
+        cur = `[${lbl}nd]`
+      }
+      chains.push(`${g};${cur}${tail}`)
+    } else chains.push(`${pre.length ? pre.join(";") + ";" : ""}${base}${glide(move, frames)}${tail}`)
     if (c.flash) chains.push(flashOver(`${lbl}nf`, lbl, c))
   } else {
     // closing title: picture drawn for it with a slow push-in, and the title in the same bronze

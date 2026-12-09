@@ -6,26 +6,41 @@
 //                     subject no longer covers its old place - so a soft fill is enough.
 // The mask is a greyscale picture of the same size, white = subject (made with
 // `rembg i -m birefnet-general -om <picture> <mask.png>`).
-// Usage: node scripts/parallax-layers.mjs <picture> <mask.png> <out-dir>
+// Optionally a third, nearest plane: give a depth map (white = near, from `depth <picture> <out>`)
+// and a threshold; what is nearer than it and not the subject becomes <name>-near.png.
+// Usage: node scripts/parallax-layers.mjs <picture> <mask.png> <out-dir> [<depth.png> <threshold 0-1>]
 import path from "node:path"
 import { createRequire } from "node:module"
 const sharp = createRequire(import.meta.url)("sharp")
-const [, , SRC, MASK, OUT] = process.argv
+const [, , SRC, MASK, OUT, DEPTH, THR] = process.argv
 const name = path.basename(SRC).replace(/\.[^.]+$/, "")
 const { data, info } = await sharp(SRC).removeAlpha().raw().toBuffer({ resolveWithObject: true })
 const W = info.width, H = info.height
-const mask = await sharp(MASK).greyscale().resize(W, H).raw().toBuffer()
+const subject = await sharp(MASK).greyscale().resize(W, H).raw().toBuffer()
+// everything taken out of the plate: the subject, and the near plane if there is one
+const mask = Buffer.from(subject)
+if (DEPTH) {
+  const depth = await sharp(DEPTH).greyscale().resize(W, H).raw().toBuffer()
+  const t = Number(THR) * 255
+  const near = Buffer.alloc(W * H * 4)
+  for (let p = 0; p < W * H; p++) {
+    const a = Math.max(0, Math.min(1, (depth[p] - t + 10) / 20)) * (1 - subject[p] / 255)
+    near[p * 4] = data[p * 3]; near[p * 4 + 1] = data[p * 3 + 1]; near[p * 4 + 2] = data[p * 3 + 2]; near[p * 4 + 3] = Math.round(a * 255)
+    mask[p] = Math.max(subject[p], Math.round(a * 255))
+  }
+  await sharp(near, { raw: { width: W, height: H, channels: 4 } }).png().toFile(path.join(OUT, `${name}-near.png`))
+}
 
 // subject
 const fg = Buffer.alloc(W * H * 4)
 for (let p = 0; p < W * H; p++) {
-  fg[p * 4] = data[p * 3]; fg[p * 4 + 1] = data[p * 3 + 1]; fg[p * 4 + 2] = data[p * 3 + 2]; fg[p * 4 + 3] = mask[p]
+  fg[p * 4] = data[p * 3]; fg[p * 4 + 1] = data[p * 3 + 1]; fg[p * 4 + 2] = data[p * 3 + 2]; fg[p * 4 + 3] = subject[p]
 }
 await sharp(fg, { raw: { width: W, height: H, channels: 4 } }).png().toFile(path.join(OUT, `${name}-fg.png`))
 
 // the hole: the mask, grown by a few pixels so no fringe of the subject stays in the plate
 const GROW = 6
-const hole = await sharp(MASK).greyscale().resize(W, H).blur(GROW).raw().toBuffer()
+const hole = await sharp(mask, { raw: { width: W, height: H, channels: 1 } }).blur(GROW).extractChannel(0).raw().toBuffer()
 // known pixels = outside the hole, as weights
 let level = { w: W, h: H, c: new Float32Array(W * H * 3), a: new Float32Array(W * H) }
 for (let p = 0; p < W * H; p++) {

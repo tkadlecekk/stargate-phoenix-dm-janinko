@@ -127,7 +127,21 @@
       "kind": "shot",
       "name": "Kaeri",
       "image": "session-001-intro-2.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.72,
+          0.98
+        ],
+        "grow": 0.03,
+        "near": {
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "grow": 0.06
+        }
+      }
     },
     {
       "at": 10.5625,
@@ -170,7 +184,8 @@
       "in": "cut",
       "kind": "shot",
       "name": "Darven",
-      "image": "session-001-intro-darven-3.webp"
+      "image": "session-001-intro-darven-3.webp",
+      "flicker": true
     },
     {
       "at": 18.7,
@@ -204,7 +219,15 @@
       "name": "Jane",
       "image": "session-001-intro-4.webp",
       "flash": 0.25,
-      "label": "Capt. Jane Fairfax"
+      "label": "Capt. Jane Fairfax",
+      "parallax": {
+        "anchor": [
+          0.55,
+          1.0
+        ],
+        "grow": 0.02,
+        "focus": true
+      }
     },
     {
       "at": 24.5125,

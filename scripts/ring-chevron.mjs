@@ -35,6 +35,14 @@ const bilinear = (sx, sy, k) => {
   const p = (yy, xx) => data[(Math.min(H - 1, Math.max(0, yy)) * W + Math.min(W - 1, Math.max(0, xx))) * 3 + k]
   return (p(y0, x0) * (1 - fx) + p(y0, x0 + 1) * fx) * (1 - fy) + (p(y0 + 1, x0) * (1 - fx) + p(y0 + 1, x0 + 1) * fx) * fy
 }
+// glow colour by intensity: dark red -> orange -> yellow -> near white
+const ramp = (I) => {
+  const st = [[0, [40, 6, 2]], [0.35, [150, 38, 6]], [0.7, [235, 100, 18]], [1.05, [255, 170, 55]], [1.6, [255, 236, 190]]]
+  let a = st[0], b = st[st.length - 1]
+  for (let n = 0; n < st.length - 1; n++) if (I >= st[n][0] && I <= st[n + 1][0]) { a = st[n]; b = st[n + 1] }
+  const u = Math.max(0, Math.min(1, (I - a[0]) / (b[0] - a[0] || 1)))
+  return a[1].map((c, k) => c + (b[1][k] - c) * u)
+}
 const segDist0 = (px, py, [x1, y1, x2, y2]) => {
   const vx = x2 - x1, vy = y2 - y1, u = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / (vx * vx + vy * vy)))
   return Math.hypot(px - x1 - u * vx, py - y1 - u * vy)
@@ -73,9 +81,13 @@ for (let j = 0; j < BH; j++)
     const core = Math.max(0, 1 - Math.hypot(i - LC[0], j - LC[1]) / LR) // 1 in the middle, 0 at the corners
     const edge = Math.min(...LAMP.map((p, n) => segDist0(i + 0.5, j + 0.5, [...p, ...LAMP[(n + 1) % LAMP.length]])))
     const glass = Math.max(0, Math.min(1, (edge - 3.5) / 3)) // 0 on the rim, 1 on the lens
-    const I = Math.min(1.35, (0.22 + 2.2 * L) * (0.45 + 0.75 * core))
-    const lens = [255 * Math.min(1, 0.25 + I), 40 + 150 * I * I * 0.75, 8 + 70 * Math.pow(I, 3) * 0.6]
-    const rim = [0, 1, 2].map((k) => data[src + k] * 0.85 + [255, 120, 35][k] * 0.35 * (0.4 + 0.6 * L))
+    // smoked glass lit from behind (proposal 8): deep red-orange in the corners, a hot spot in
+    // the middle, the facet ridges and scratches (the picture's bright lines) burning brighter
+    const I = Math.min(1.6, (0.1 + 2.6 * L) * (0.2 + 1.1 * Math.pow(core, 1.4)) + 0.9 * Math.pow(core, 6))
+    const lens = ramp(I)
+    // the metal rim: metal, with a hot orange line along its inner edge where the glass meets it
+    const lip = Math.max(0, 1 - Math.abs(edge - 3.2) / 1.6)
+    const rim = [0, 1, 2].map((k) => data[src + k] * 0.62 + [255, 130, 40][k] * (0.06 + 0.7 * lip) * (0.35 + 0.65 * core))
     for (let k = 0; k < 3; k++) lamp[o + k] = Math.min(255, Math.round(glass * lens[k] + (1 - glass) * rim[k]))
     lamp[o + 3] = lampA[m]
   }
@@ -89,7 +101,7 @@ const segDist = (px, py, [x1, y1, x2, y2]) => {
   const vx = x2 - x1, vy = y2 - y1, u = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / (vx * vx + vy * vy)))
   return Math.hypot(px - x1 - u * vx, py - y1 - u * vy)
 }
-const HALF = 2.6 // half the width of a lamp, px
+const HALF = 3.0 // half the width of a lamp, px
 const lockLit = Buffer.alloc(BW * BH * 4)
 const lightA = new Uint8Array(BW * BH)
 const lightD = new Float32Array(BW * BH).fill(99)
@@ -97,12 +109,16 @@ for (let j = 0; j < BH; j++)
   for (let i = 0; i < BW; i++) {
     const m = j * BW + i, o = m * 4
     const d = Math.min(...LIGHTS.map((L) => segDist(i + 0.5, j + 0.5, L)))
-    if (d > HALF + 1.6) continue
+    if (d > HALF + 2.6) continue
     const glass = Math.max(0, Math.min(1, HALF + 0.5 - d)) // 1 inside the lamp, soft edge
-    const rim = Math.max(0, Math.min(1, HALF + 1.6 - d)) * (1 - glass) // a dark recess round it
-    // off: dark amber glass in a shadowed recess
-    const off = [46, 26, 14]
-    for (let k = 0; k < 3; k++) chev[o + k] = Math.round(chev[o + k] * (1 - glass) * (1 - 0.55 * rim) + off[k] * glass)
+    const socket = Math.max(0, Math.min(1, HALF + 1.5 - d)) * (1 - glass) // a dark recess round it
+    const bezel = Math.max(0, 1 - Math.abs(d - (HALF + 1.9)) / 0.7) // a thin bright metal rim round the socket
+    // off: dark smoky amber glass in a shadowed socket, a metal bezel round it
+    const off = [40, 22, 12]
+    for (let k = 0; k < 3; k++) {
+      const base = chev[o + k] * (1 - glass) * (1 - 0.7 * socket) + off[k] * glass
+      chev[o + k] = Math.round(Math.min(255, base + bezel * 70 * (1 - glass)))
+    }
     lightA[m] = Math.round(glass * 255)
     lightD[m] = d
   }
@@ -111,7 +127,7 @@ const lgA = await sharp(Buffer.from(lightA), { raw: { width: BW, height: BH, cha
 for (let m = 0; m < BW * BH; m++) {
   const o = m * 4, g = (lgA[m] / 255) * (chev[o + 3] / 255), la = lightA[m] / 255
   if (la <= 0 && g <= 0.01) continue
-  const w = Math.max(0, 1 - lightD[m] / HALF), core = [255, 120 + 110 * w, 30 + 120 * w * w], glow = [255, 105, 20].map((c, k) => Math.min(255, chev[o + k] + c * 1.3 * g))
+  const w = Math.max(0, 1 - lightD[m] / HALF), core = ramp(0.55 + 1.0 * w), glow = [255, 105, 20].map((c, k) => Math.min(255, chev[o + k] + c * 1.3 * g))
   for (let k = 0; k < 3; k++) lockLit[o + k] = Math.round(la * core[k] + (1 - la) * glow[k])
   lockLit[o + 3] = Math.round(Math.max(la, Math.min(1, g * 3)) * chev[o + 3])
 }
