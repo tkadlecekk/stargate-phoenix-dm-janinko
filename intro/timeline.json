@@ -55,7 +55,7 @@
           "ease": 0.8
         },
         "restart": {
-          "at": 3.9,
+          "at": 3.67,
           "ease": 0.45,
           "speed": 9
         }
@@ -81,11 +81,13 @@
         },
         "lights": {
           "image": "intro-ring-chevron-lights.png",
-          "on": 3.65,
+          "on": 2.58,
+          "off": 3.44,
           "fade": 0.12
         },
         "light": {
-          "at": 3.65,
+          "at": 2.58,
+          "off": 3.44,
           "fade": 0.12
         }
       }

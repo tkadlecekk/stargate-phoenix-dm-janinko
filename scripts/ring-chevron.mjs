@@ -106,12 +106,12 @@ for (let m = 0; m < BW * BH; m++) {
   for (let k = 0; k < 3; k++) lockLit[o + k] = Math.round(la * core[k] + (1 - la) * glow[k])
   lockLit[o + 3] = Math.round(Math.max(la, Math.min(1, g * 3)) * chev[o + 3])
 }
-// glow: the light the lamp throws on the chevron's own bars, added to the picture (baked: the
-// chevron is at rest when the lamp comes on), kept inside the chevron
+// glow: the light the lamp throws on its own plate, added to the picture (baked; it rides with the
+// plate, so it stays on the plate - the bars have their own lamps)
 const glowA = await sharp(svg(svgPoly(LAMP, "#fff"))).greyscale().blur(7).raw().toBuffer()
 const lampOut = Buffer.alloc(BW * BH * 4)
 for (let m = 0; m < BW * BH; m++) {
-  const o = m * 4, la = lamp[o + 3] / 255, g = (glowA[m] / 255) * (chevA[m] / 255)
+  const o = m * 4, la = lamp[o + 3] / 255, g = (glowA[m] / 255) * (plateA[m] / 255)
   const glow = [255, 105, 20].map((c, k) => Math.min(255, chev[o + k] + c * 0.35 * g))
   const a = Math.max(la, Math.min(1, g * 4))
   if (a <= 0) continue

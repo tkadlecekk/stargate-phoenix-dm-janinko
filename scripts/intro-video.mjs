@@ -35,7 +35,7 @@
 //                       chevron = { x, y, bed, plate, image, lamp, outward, open, light }: layers in
 //                       one box at x, y: bed (under the chevron), plate (fixed), image (the lock, lifted along
 //                       outward [dx, dy] by open = { at, up, hold, down, dist } and dropped back),
-//                       lamp (faded in by light = { at, fade }); open.inner = px the plate sinks
+//                       lamp (on the plate, lit by light = { at, fade, off? }); open.inner = px the plate sinks
 //                       inwards meanwhile; lights = { image, on, off, fade }: the lock's own lamps,
 //                       riding with it, lit from `on` (to `off`, if given),
 //                       zoomFrom/zoomTo = zoom at start/end (1 = whole picture),
@@ -386,19 +386,20 @@ clips.forEach((c, i) => {
         parts += `${extra("plate", ch.plate)}format=rgba[plate${i}];${cur}[plate${i}]overlay=${mv(-Number(o.inner ?? 0))}:format=auto[plated${i}];`
         cur = `[plated${i}]`
       }
+      // the lamp, riding with the plate (optionally going out again at light.off)
+      const fl = (x) => `fade=t=in:st=${Number(x.on ?? x.at)}:d=${Number(x.fade)}:alpha=1${x.off != null ? `,fade=t=out:st=${Number(x.off)}:d=${Number(x.fade)}:alpha=1` : ""}`
+      parts += `${extra("lamp", ch.lamp)}format=rgba,${fl(ch.light)}[lamp${i}];${cur}[lamp${i}]overlay=${mv(-Number(o.inner ?? 0))}:format=auto[lamped${i}];`
+      cur = `[lamped${i}]`
       parts += `${extra("chev", ch.image)}format=rgba[chev${i}];${cur}[chev${i}]overlay=${mv(Number(o.dist))}:format=auto[chevd${i}];`
       cur = `[chevd${i}]`
-      parts += `${extra("lamp", ch.lamp)}format=rgba,fade=t=in:st=${Number(ch.light.at)}:d=${Number(ch.light.fade)}:alpha=1[lamp${i}];` +
-        `${cur}[lamp${i}]overlay=x=${Number(ch.x)}:y=${Number(ch.y)}:format=auto[lamped${i}]`
-      cur = `[lamped${i}]`
       if (ch.lights) {
         // the lock's own lamps, riding with it, over the main lamp's glow on the bars
         const L = ch.lights
-        parts += `;${extra("lights", L.image)}format=rgba,fade=t=in:st=${Number(L.on)}:d=${Number(L.fade)}:alpha=1${L.off != null ? `,fade=t=out:st=${Number(L.off)}:d=${Number(L.fade)}:alpha=1` : ""}[lights${i}];` +
-          `${cur}[lights${i}]overlay=${mv(Number(o.dist))}:format=auto[lightsd${i}]`
+        parts += `${extra("lights", L.image)}format=rgba,${fl(L)}[lights${i}];` +
+          `${cur}[lights${i}]overlay=${mv(Number(o.dist))}:format=auto[lightsd${i}];`
         cur = `[lightsd${i}]`
       }
-      parts += `;${cur}null[lit${i}]`
+      parts += `${cur}null[lit${i}]`
       chains.push(parts)
       src = `[lit${i}]`
     }
