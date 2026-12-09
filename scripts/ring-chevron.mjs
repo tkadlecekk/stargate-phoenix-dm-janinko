@@ -123,10 +123,26 @@ const LEGS = [
 // axis), from one long edge of the leg to the other, so a slit on one leg lines up with its
 // partner on the other. r is the distance along the outward axis; the outermost slit sits at
 // R_OUT (inside the bolts) and the rest step inwards by `pitch`.
-const OUTWARD = [Math.sin((C * Math.PI) / 180), -Math.cos((C * Math.PI) / 180)]
+// the chevron's own up: square to the line through the two legs' top bolts (153, 104) and (83, 197),
+// so both legs' tops are level. The painted chevron is not symmetric: the ring's radius (C) and the
+// bisector of its inner edges are 2.5 and 6 degrees off this and would start the slits lower on one leg.
+const AXIS = -143.5 // degrees
+const OUTWARD = [Math.cos((AXIS * Math.PI) / 180), Math.sin((AXIS * Math.PI) / 180)]
+const TANGENT = [-OUTWARD[1], OUTWARD[0]] // across the V, from its bottom leg to its right leg
+// the V's root: where the two inner edges meet
+const V_ROOT = (() => { const [[p, d], [q, e]] = [EDGES[0][0], EDGES[1][0]]; const t = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / (d[0] * e[1] - d[1] * e[0]); return [p[0] + d[0] * t, p[1] + d[1] * t] })()
+// the legs widen towards the open end of the V: as painted at the root, WIDEN times as wide at the
+// top (R_TOP), growing outwards (the inner edges round the plate stay)
+const WIDEN = 1.3
+const BEVEL = 4 // px of the inner edge's bevel, kept unstretched
 const dot = (p, q) => p[0] * q[0] + p[1] * q[1]
-const R_OUT = -197
-const cut = (i, r) => EDGES[i].map(([p, d]) => { const t = (r - dot(p, OUTWARD)) / dot(d, OUTWARD); return [p[0] + d[0] * t, p[1] + d[1] * t] })
+const R_TOP = -184 // the legs' top bolts, along OUTWARD (both at -184 +- 0.5)
+const R_OUT = -194
+const dot0 = (p, q) => p[0] * q[0] + p[1] * q[1]
+const grow = (r) => 1 + (WIDEN - 1) * Math.max(0, Math.min(1, (r - dot0(V_ROOT, OUTWARD)) / (R_TOP - dot0(V_ROOT, OUTWARD))))
+const cutOld = (i, r) => EDGES[i].map(([p, d]) => { const t = (r - dot0(p, OUTWARD)) / dot0(d, OUTWARD); return [p[0] + d[0] * t, p[1] + d[1] * t] })
+// a leg's cross-section at r, along the rim direction: [inner point, outer point] of the WIDENED leg
+const cut = (i, r) => { const [pi, po] = cutOld(i, r), g = grow(r), l = Math.hypot(po[0] - pi[0], po[1] - pi[1]), k = (BEVEL + (l - BEVEL) * g) / l; return [pi, [pi[0] + (po[0] - pi[0]) * k, pi[1] + (po[1] - pi[1]) * k]] }
 const rim = (i, { n = 6, pitch = 5, half = 1.2, half2 = half, start = 0, m = 0.03, gamma = 1, split = 0, double = 0, alt = 0 }) =>
   [...Array(n).keys()].flatMap((k) => {
     const t = n > 1 ? k / (n - 1) : 0, r = R_OUT - start - pitch * (n - 1) * t ** gamma, h = half + (half2 - half) * t
@@ -196,8 +212,33 @@ const DESIGNS = {
   19: (L) => slits(L, { n: 8, u1: 0.5, half: 1.2 }), // fewer, bolder
   20: (L) => slits(L, { n: 14, u1: 0.6, f0: 0.18, f1: 0.82, half: 0.5 }), // very fine
 }
-const DESIGN = process.env.LIGHT_DESIGN || "1"
+const DESIGN = process.env.LIGHT_DESIGN || "43"
 const LIGHTS = LEGS.flatMap((L, i) => DESIGNS[DESIGN](L, i))
+// widen the legs in the lock layer: each pixel outside a leg's inner edge is taken from nearer
+// that edge, along the rim direction - the face stretches by grow(r), what lies beyond it shifts
+{
+  const src = Buffer.from(chev)
+  const sample = (x, y, k) => {
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0
+    const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= BW || yy >= BH ? 0 : src[(yy * BW + xx) * 4 + k] * (k === 3 ? 1 : src[(yy * BW + xx) * 4 + 3]))
+    return at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy
+  }
+  for (let j = 0; j < BH; j++)
+    for (let i = 0; i < BW; i++) {
+      const p = [i + 0.5, j + 0.5], leg = dot0([p[0] - V_ROOT[0], p[1] - V_ROOT[1]], TANGENT) > 0 ? 0 : 1
+      const dir = leg === 0 ? TANGENT : [-TANGENT[0], -TANGENT[1]]
+      const r = dot0(p, OUTWARD), [qi, qo] = cutOld(leg, r), g = grow(r)
+      const d = dot0([p[0] - qi[0], p[1] - qi[1]], dir), wf = dot0([qo[0] - qi[0], qo[1] - qi[1]], dir)
+      // the inner bevel (BEVEL px) stays as painted; the face beyond it stretches, the rest shifts
+      if (d <= BEVEL || g === 1) continue
+      const w = wf - BEVEL, e = d - BEVEL, sd = BEVEL + (e <= g * w ? e / g : e - (g - 1) * w)
+      const sx = qi[0] + dir[0] * sd - 0.5, sy = qi[1] + dir[1] * sd - 0.5
+      const o = (j * BW + i) * 4, a = sample(sx, sy, 3)
+      for (let k = 0; k < 3; k++) chev[o + k] = a > 0 ? Math.round(sample(sx, sy, k) / a) : 0
+      chev[o + 3] = Math.round(a)
+    }
+}
+
 const segDist = (px, py, [x1, y1, x2, y2]) => {
   const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy, u = l2 ? Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / l2)) : 0
   return Math.hypot(px - x1 - u * vx, py - y1 - u * vy)
