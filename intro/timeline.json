@@ -9,31 +9,31 @@
     {
       "at": 0,
       "kind": "buildup",
-      "image": "intro-gate.webp",
+      "image": "intro-ring.webp",
       "fadeIn": 4.6,
-      "zoomFrom": 3.0,
-      "zoomTo": 3.0,
+      "zoomFrom": 2.47,
+      "zoomTo": 2.47,
       "wordmark": {
         "title": "STARGATE PHOENIX",
         "sub": "PRESENTS",
         "from": 1.6,
         "fade": 2.0,
-        "x": 0.3,
-        "y": 0.74
+        "x": 0.72,
+        "y": 0.76
       },
       "pan": {
-        "from": [
-          0.7172,
-          0.4639
-        ],
-        "bend": [
-          0.7777,
-          0.5257
-        ],
-        "to": [
-          0.8305,
-          0.6097
-        ]
+        "arc": {
+          "centre": [
+            0.77031,
+            1.24222
+          ],
+          "radius": [
+            0.5875,
+            1.04444
+          ],
+          "from": -55,
+          "to": -15
+        }
       }
     },
     {
@@ -307,5 +307,6 @@
     "margin": 0.024,
     "opacity": 0.6
   },
-  "prefix": "intro/prefix.mp4"
+  "prefix": "intro/prefix.mp4",
+  "prefixGap": 0.5
 }
