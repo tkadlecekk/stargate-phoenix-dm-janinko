@@ -231,7 +231,7 @@ const DESIGNS = {
   19: (L) => slits(L, { n: 8, u1: 0.5, half: 1.2 }), // fewer, bolder
   20: (L) => slits(L, { n: 14, u1: 0.6, f0: 0.18, f1: 0.82, half: 0.5 }), // very fine
 }
-const DESIGN = process.env.LIGHT_DESIGN || "43"
+const DESIGN = process.env.LIGHT_DESIGN || "51"
 const ALL = LEGS.flatMap((L, i) => DESIGNS[DESIGN](L, i))
 const LIGHTS = ALL.filter(Array.isArray) // capsules
 const BARS = ALL.filter((b) => !Array.isArray(b)) // flat-ended slits
