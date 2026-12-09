@@ -49,15 +49,15 @@
         "image": "intro-ring-track.png",
         "x": 250,
         "y": 105,
-        "speed": -7.785,
+        "speed": -8.627,
         "stop": {
-          "at": 2.45,
+          "at": 2.25,
           "ease": 0.8
         },
         "restart": {
-          "at": 3.87,
+          "at": 3.67,
           "ease": 0.8,
-          "speed": 7.785
+          "speed": 8.627
         }
       },
       "chevron": {
@@ -72,7 +72,7 @@
           -0.5585
         ],
         "open": {
-          "at": 2.5,
+          "at": 2.3,
           "up": 0.15,
           "hold": 1.05,
           "down": 0.12,
@@ -81,13 +81,13 @@
         },
         "lights": {
           "image": "intro-ring-chevron-lights.png",
-          "on": 2.5,
-          "off": 3.7,
+          "on": 2.3,
+          "off": 3.5,
           "fade": 0.06
         },
         "light": {
-          "at": 2.5,
-          "off": 3.7,
+          "at": 2.3,
+          "off": 3.5,
           "fade": 0.06
         }
       }
@@ -218,8 +218,7 @@
           1.0
         ],
         "grow": 0.03
-      },
-      "flicker": "pulse"
+      }
     },
     {
       "at": 16.375,
@@ -227,7 +226,13 @@
       "kind": "shot",
       "name": "Darven",
       "image": "session-001-intro-darven-3.webp",
-      "flicker": true
+      "parallax": {
+        "anchor": [
+          0.35,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 18.7,
@@ -294,8 +299,7 @@
           0.95
         ],
         "grow": 0.025
-      },
-      "flicker": "pulse"
+      }
     },
     {
       "at": 25.675,
@@ -318,93 +322,213 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-01.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 30.2375,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-02.webp"
+      "image": "intro-team-02.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025,
+        "focus": true
+      }
     },
     {
       "at": 32.525,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-a.webp"
+      "image": "intro-team-a.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 34.8125,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-03.webp"
+      "image": "intro-team-03.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 36.528125,
       "in": "cut",
       "kind": "shot",
       "image": "intro-unas.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.03
+      }
     },
     {
       "at": 37.1,
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-b.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025,
+        "focus": true
+      }
     },
     {
       "at": 38.25625,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-c.webp"
+      "image": "intro-team-c.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 39.4125,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-d.webp"
+      "image": "intro-team-d.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 41.725,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-e.webp"
+      "image": "intro-team-e.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 42.88125,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-f.webp"
+      "image": "intro-team-f.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 70
+      }
     },
     {
       "at": 44.0375,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-04.webp"
+      "image": "intro-team-04.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 80
+      }
     },
     {
       "at": 46.35,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-05.webp"
+      "image": "intro-team-05.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 60
+      }
     },
     {
       "at": 48.6625,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-g.webp"
+      "image": "intro-team-g.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "flicker": "lightning"
     },
     {
       "at": 50.975,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-06.webp"
+      "image": "intro-team-06.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 50
+      }
     },
     {
       "at": 52.13125,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-07.webp"
+      "image": "intro-team-07.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 53.2875,
@@ -416,19 +540,44 @@
       "at": 53.865625,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-08.webp"
+      "image": "intro-team-08.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 90
+      }
     },
     {
       "at": 54.44375,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-09.webp"
+      "image": "intro-team-09.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "flicker": "lightning"
     },
     {
       "at": 55.021875,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-10.webp"
+      "image": "intro-team-10.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 55.6,

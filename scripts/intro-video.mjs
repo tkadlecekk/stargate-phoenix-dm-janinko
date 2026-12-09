@@ -617,7 +617,8 @@ execFileSync(
   [
     "-y", "-hide_banner", "-loglevel", "error",
     ...inputs,
-    "-filter_complex", chains.join(";"),
+    // the graph goes in a file: with every shot layered it is longer than a command line may be
+    "-filter_complex_script", (fs.writeFileSync(path.join(tmp, "graph.txt"), chains.join(";")), path.join(tmp, "graph.txt")),
     "-map", vmap,
     ...(audio ? ["-map", amap, "-c:a", "aac", "-b:a", "160k"] : ["-an"]),
     "-c:v", "libx264", "-preset", fast ? "ultrafast" : "slow", "-crf", fast ? "30" : "24",
