@@ -11,8 +11,8 @@
       "kind": "buildup",
       "image": "intro-ring.webp",
       "fadeIn": 4.6,
-      "zoomFrom": 4.5,
-      "zoomTo": 4.5,
+      "zoomFrom": 2.42,
+      "zoomTo": 2.42,
       "wordmark": {
         "title": "STARGATE PHOENIX",
         "sub": "PRESENTS",
@@ -24,15 +24,15 @@
       "pan": {
         "arc": {
           "centre": [
-            0.77031,
-            1.24222
+            0.6925,
+            1.02667
           ],
           "radius": [
-            0.59688,
-            1.06111
+            0.41875,
+            0.74444
           ],
-          "from": -70,
-          "to": -57
+          "from": -63.1,
+          "to": -50.1
         }
       }
     },
