@@ -160,6 +160,13 @@ const marks = (leg, count, half) => [...Array(count).keys()].flatMap((n) => { co
 // to g0..g1 at the last
 const slits = (L, { u0 = 0.03, u1 = 0.55, n = 9, f0 = 0.2, f1 = 0.8, g0 = f0, g1 = f1, half = 0.8, gamma = 1 }) =>
   [...Array(n).keys()].map((k) => { const t = n > 1 ? k / (n - 1) : 0, u = u0 + (u1 - u0) * t ** gamma; return seg(L(u, f0 + (g0 - f0) * t), L(u, f1 + (g1 - f1) * t), half) })
+// flat-ended gate slits: { leg, r, half, f0, f1 } - a band |r' - r| <= half across the leg from f0 to
+// f1 of its (widened) width, so each end runs parallel to the leg's edge instead of rounding off
+const flat = (i, { n = 6, pitch = 6, half = 1.2, m = 0.04, split = 0 }) =>
+  [...Array(n).keys()].flatMap((k) => {
+    const r = R_OUT - pitch * k
+    return split ? [{ leg: i, r, half, f0: m, f1: 0.5 - split }, { leg: i, r, half, f0: 0.5 + split, f1: 1 - m }] : [{ leg: i, r, half, f0: m, f1: 1 - m }]
+  })
 const DESIGNS = {
   1: (L) => along(L, 0.44, 3, 0.22, 2.6), // three capsules, a little towards the V's inside
   2: (L) => along(L, 0.5, 3, 0.22, 2.6), // three capsules, dead centre
@@ -171,6 +178,18 @@ const DESIGNS = {
   8: (L) => [seg(L(0.06, 0.3), L(0.94, 0.3), 1.1), seg(L(0.06, 0.62), L(0.94, 0.62), 1.1)], // two thin strips
   9: (L) => marks(L, 3, 1.2), // three small arrow marks pointing along the leg
   10: (L) => along(L, 0.44, 2, 0.36, 2.8), // two long capsules
+  51: (L, i) => flat(i, { pitch: 6, half: 1.2, split: 0.06 }),
+  52: (L, i) => flat(i, { pitch: 6, half: 1.0, split: 0.06 }),
+  53: (L, i) => flat(i, { pitch: 7, half: 1.2, split: 0.06 }),
+  54: (L, i) => flat(i, { pitch: 7, half: 1.2, split: 0.06 }),
+  55: (L, i) => flat(i, { pitch: 6, half: 1.2 }),
+  56: (L, i) => flat(i, { pitch: 6, half: 1.0 }),
+  57: (L, i) => flat(i, { pitch: 7, half: 1.2 }),
+  58: (L, i) => flat(i, { pitch: 7, half: 1.4 }),
+  59: (L, i) => flat(i, { n: 5, pitch: 7, half: 1.4, split: 0.06 }),
+  60: (L, i) => flat(i, { n: 7, pitch: 5.5, half: 1.0, split: 0.06 }),
+  61: (L, i) => flat(i, { pitch: 6.5, half: 1.2, split: 0.1 }),
+  62: (L, i) => flat(i, { pitch: 5, half: 1.2, split: 0.06 }),
   21: (L, i) => rim(i, { n: 6, pitch: 5, half: 1.2 }),
   22: (L, i) => rim(i, { n: 6, pitch: 4.5, half: 1.4 }),
   23: (L, i) => rim(i, { n: 6, pitch: 6, half: 1.0 }),
@@ -213,7 +232,12 @@ const DESIGNS = {
   20: (L) => slits(L, { n: 14, u1: 0.6, f0: 0.18, f1: 0.82, half: 0.5 }), // very fine
 }
 const DESIGN = process.env.LIGHT_DESIGN || "43"
-const LIGHTS = LEGS.flatMap((L, i) => DESIGNS[DESIGN](L, i))
+const ALL = LEGS.flatMap((L, i) => DESIGNS[DESIGN](L, i))
+const LIGHTS = ALL.filter(Array.isArray) // capsules
+const BARS = ALL.filter((b) => !Array.isArray(b)) // flat-ended slits
+// the recess round a lamp: its width (px) and whether a bright metal bezel rims it
+const SOCKETS = { 52: [0.8, false], 54: [0.8, false], 56: [0.8, false], 58: [0.8, false], 59: [1.0, true], 60: [0.8, false], 61: [1.0, true] }
+const [SOCKET, BEZEL] = SOCKETS[DESIGN] ?? [1.5, true]
 // widen the legs in the lock layer: each pixel outside a leg's inner edge is taken from nearer
 // that edge, along the rim direction - the face stretches by grow(r), what lies beyond it shifts
 {
@@ -251,10 +275,19 @@ for (let j = 0; j < BH; j++)
     const m = j * BW + i, o = m * 4
     let e = 99, w = 0 // e: distance outside the nearest lamp's edge
     for (const L of LIGHTS) { const d = segDist(i + 0.5, j + 0.5, L); if (d - L[4] < e) { e = d - L[4]; w = Math.max(0, 1 - d / L[4]) } }
-    if (e > 2.6) continue
+    if (BARS.length) {
+      const p = [i + 0.5, j + 0.5], leg = dot0([p[0] - V_ROOT[0], p[1] - V_ROOT[1]], TANGENT) > 0 ? 0 : 1, r = dot0(p, OUTWARD)
+      const [pi, po] = cut(leg, r), len = Math.hypot(po[0] - pi[0], po[1] - pi[1]), f = dot0([p[0] - pi[0], p[1] - pi[1]], [(po[0] - pi[0]) / len, (po[1] - pi[1]) / len]) / len
+      for (const b of BARS) {
+        if (b.leg !== leg) continue
+        const dr = Math.abs(r - b.r), eb = Math.max(dr - b.half, (b.f0 - f) * len, (f - b.f1) * len)
+        if (eb < e) { e = eb; w = Math.max(0, 1 - dr / b.half) }
+      }
+    }
+    if (e > SOCKET + 1.1) continue
     const glass = Math.max(0, Math.min(1, 0.5 - e)) // 1 inside the lamp, soft edge
-    const socket = Math.max(0, Math.min(1, 1.5 - e)) * (1 - glass) // a dark recess round it
-    const bezel = Math.max(0, 1 - Math.abs(e - 1.9) / 0.7) // a thin bright metal rim round the socket
+    const socket = Math.max(0, Math.min(1, SOCKET - e)) * (1 - glass) // a dark recess round it
+    const bezel = BEZEL ? Math.max(0, 1 - Math.abs(e - (SOCKET + 0.4)) / 0.7) : 0 // a thin bright metal rim round the socket
     // off: dark smoky amber glass in a shadowed socket, a metal bezel round it
     const off = [40, 22, 12]
     for (let k = 0; k < 3; k++) {
