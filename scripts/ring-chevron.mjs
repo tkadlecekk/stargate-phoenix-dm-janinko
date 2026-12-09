@@ -106,18 +106,21 @@ const leg = (inner, outer, a, b) => (u, f) => {
   const pi = hit(inner), po = hit(outer)
   return [pi[0] + (po[0] - pi[0]) * f, pi[1] + (po[1] - pi[1]) * f]
 }
+// measured on the ORIGINAL picture (the visible flat face of each leg, from a luminance map; the
+// lock's outline is no guide - the plate overlaps the right leg and the outline takes in the dark
+// outer flank), checked by drawing the lines over a 5x enlargement
 const LEGS = [
-  // the right leg: inner edge x = 145 + 0.53 (y - 110), outer edge x = 189 + 0.30 (y - 110)
-  leg([[145, 110], [0.53, 1]], [[189, 110], [0.3, 1]], [171.6, 121], [194.4, 176]),
-  // the bottom leg: inner edge y = 186 + 0.0625 (x - 90), outer edge y = 232 - 0.175 (x - 90)
-  leg([[90, 186], [1, 0.0625]], [[90, 232], [1, -0.175]], [96, 208.7], [172, 204.4]),
+  // the right leg: inner edge x = 148 + 0.60 (y - 125), outer edge x = 175.5 + 0.51 (y - 125)
+  leg([[148, 125], [0.6, 1]], [[175.5, 125], [0.51, 1]], [157.9, 118], [192.1, 180]),
+  // the bottom leg: inner (top) edge y = 185 + 0.045 (x - 80), outer edge y = 210 - 0.017 (x - 80)
+  leg([[80, 185], [1, 0.045]], [[80, 210], [1, -0.017]], [95, 197.7], [178, 198.75]),
 ]
 const seg = (a, b, half) => [...a, ...b, half]
 const along = (leg, f, count, len, half) => [...Array(count).keys()].map((n) => { const s = (n + 0.5) / count - len / 2; return seg(leg(s, f), leg(s + len, f), half) })
 const across = (leg, count, f0, f1, half) => [...Array(count).keys()].map((n) => { const u = (n + 0.5) / count; return seg(leg(u, f0), leg(u, f1), half) })
 const marks = (leg, count, half) => [...Array(count).keys()].flatMap((n) => { const u = (n + 0.5) / count; return [seg(leg(u - 0.06, 0.2), leg(u + 0.04, 0.45), half), seg(leg(u + 0.04, 0.45), leg(u - 0.06, 0.7), half)] })
 const DESIGNS = {
-  1: (L) => along(L, 0.42, 3, 0.22, 2.6), // three capsules, a little towards the V's inside
+  1: (L) => along(L, 0.44, 3, 0.22, 2.6), // three capsules, a little towards the V's inside
   2: (L) => along(L, 0.5, 3, 0.22, 2.6), // three capsules, dead centre
   3: (L) => [seg(L(0.04, 0.45), L(0.96, 0.45), 2.0)], // one long strip
   4: (L) => across(L, 5, 0.22, 0.68, 1.4), // five slits across the leg
@@ -126,7 +129,7 @@ const DESIGNS = {
   7: (L) => [0, 1, 2, 3].map((n) => { const p = L((n + 0.5) / 4, 0.45); return seg(p, p, 3.0) }), // four round lamps
   8: (L) => [seg(L(0.06, 0.3), L(0.94, 0.3), 1.1), seg(L(0.06, 0.62), L(0.94, 0.62), 1.1)], // two thin strips
   9: (L) => marks(L, 3, 1.2), // three small arrow marks pointing along the leg
-  10: (L) => along(L, 0.42, 2, 0.36, 2.8), // two long capsules
+  10: (L) => along(L, 0.44, 2, 0.36, 2.8), // two long capsules
 }
 const DESIGN = process.env.LIGHT_DESIGN || "1"
 const LIGHTS = LEGS.flatMap((L) => DESIGNS[DESIGN](L))
