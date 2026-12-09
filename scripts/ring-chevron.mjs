@@ -5,6 +5,7 @@
 //   intro-ring-chevron-plate.png the lamp plate inside the V (stays put)
 //   intro-ring-chevron.png      the lock: the V around the plate (moves)
 //   intro-ring-chevron-lamp.png the chevron's lamp lit (orange), with a soft glow
+//   intro-ring-chevron-lights.png the lock's own small lamps lit (shown while it is open)
 // Usage: node scripts/ring-chevron.mjs [debug.png]
 import { createRequire } from "node:module"
 const sharp = createRequire(import.meta.url)("sharp")
@@ -69,6 +70,42 @@ for (let j = 0; j < BH; j++)
     for (let k = 0; k < 3; k++) lamp[o + k] = Math.min(255, Math.round(hue[k] * lit))
     lamp[o + 3] = lampA[m]
   }
+// the lock's own lights: a row of small lamps let into each bar of the V (dark glass when off),
+// and a layer with them lit, which the renderer shows only while the lock is open
+const LIGHTS = [
+  ...[0, 1, 2].map((n) => { const s = 0.07 + n * 0.32, e = s + 0.2; const P = [156, 124], Q = [186, 176]; return [P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s, P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e] }),
+  ...[0, 1, 2].map((n) => { const s = 0.07 + n * 0.32, e = s + 0.2; const P = [98, 199], Q = [184, 197.5]; return [P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s, P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e] }),
+]
+const segDist = (px, py, [x1, y1, x2, y2]) => {
+  const vx = x2 - x1, vy = y2 - y1, u = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / (vx * vx + vy * vy)))
+  return Math.hypot(px - x1 - u * vx, py - y1 - u * vy)
+}
+const HALF = 2.6 // half the width of a lamp, px
+const lockLit = Buffer.alloc(BW * BH * 4)
+const lightA = new Uint8Array(BW * BH)
+const lightD = new Float32Array(BW * BH).fill(99)
+for (let j = 0; j < BH; j++)
+  for (let i = 0; i < BW; i++) {
+    const m = j * BW + i, o = m * 4
+    const d = Math.min(...LIGHTS.map((L) => segDist(i + 0.5, j + 0.5, L)))
+    if (d > HALF + 1.6) continue
+    const glass = Math.max(0, Math.min(1, HALF + 0.5 - d)) // 1 inside the lamp, soft edge
+    const rim = Math.max(0, Math.min(1, HALF + 1.6 - d)) * (1 - glass) // a dark recess round it
+    // off: dark amber glass in a shadowed recess
+    const off = [46, 26, 14]
+    for (let k = 0; k < 3; k++) chev[o + k] = Math.round(chev[o + k] * (1 - glass) * (1 - 0.55 * rim) + off[k] * glass)
+    lightA[m] = Math.round(glass * 255)
+    lightD[m] = d
+  }
+// lit: hot core, orange edge, and a little light on the bar round each lamp
+const lgA = await sharp(Buffer.from(lightA), { raw: { width: BW, height: BH, channels: 1 } }).blur(4.5).raw().toBuffer()
+for (let m = 0; m < BW * BH; m++) {
+  const o = m * 4, g = (lgA[m] / 255) * (chev[o + 3] / 255), la = lightA[m] / 255
+  if (la <= 0 && g <= 0.01) continue
+  const w = Math.max(0, 1 - lightD[m] / HALF), core = [255, 120 + 110 * w, 30 + 120 * w * w], glow = [255, 105, 20].map((c, k) => Math.min(255, chev[o + k] + c * 1.3 * g))
+  for (let k = 0; k < 3; k++) lockLit[o + k] = Math.round(la * core[k] + (1 - la) * glow[k])
+  lockLit[o + 3] = Math.round(Math.max(la, Math.min(1, g * 3)) * chev[o + 3])
+}
 // glow: the light the lamp throws on the chevron's own bars, added to the picture (baked: the
 // chevron is at rest when the lamp comes on), kept inside the chevron
 const glowA = await sharp(svg(svgPoly(LAMP, "#fff"))).greyscale().blur(7).raw().toBuffer()
@@ -86,6 +123,7 @@ await sharp(chev, raw).png().toFile(ART + "intro-ring-chevron.png")
 await sharp(plate, raw).png().toFile(ART + "intro-ring-chevron-plate.png")
 await sharp(bed, raw).png().toFile(ART + "intro-ring-chevron-bed.png")
 await sharp(lampOut, raw).png().toFile(ART + "intro-ring-chevron-lamp.png")
+await sharp(lockLit, raw).png().toFile(ART + "intro-ring-chevron-lights.png")
 // the chevron's outward direction (for the renderer's move), per pixel of travel
 const t = (C * Math.PI) / 180
 console.log(JSON.stringify({ x: X0, y: Y0, w: BW, h: BH, outward: [+Math.sin(t).toFixed(4), +(-Math.cos(t)).toFixed(4)] }))
@@ -97,7 +135,7 @@ if (DEBUG) {
     crop,
     await sharp(magenta).composite([{ input: ART + "intro-ring-chevron.png" }]).png().toBuffer(),
     await sharp(crop).composite([{ input: ART + "intro-ring-chevron-bed.png" }]).png().toBuffer(),
-    await sharp(crop).composite([{ input: ART + "intro-ring-chevron-bed.png" }, { input: ART + "intro-ring-chevron-plate.png" }, { input: ART + "intro-ring-chevron.png", left: Math.round(14 * Math.sin(t)) + 0, top: Math.round(-14 * Math.cos(t)) + 0 }]).png().toBuffer(),
+    await sharp(crop).composite([{ input: ART + "intro-ring-chevron-bed.png" }, { input: ART + "intro-ring-chevron-plate.png", left: Math.round(-8 * Math.sin(t)), top: Math.round(8 * Math.cos(t)) }, { input: ART + "intro-ring-chevron.png", left: Math.round(12 * Math.sin(t)), top: Math.round(-12 * Math.cos(t)) }, { input: ART + "intro-ring-chevron-lights.png", left: Math.round(12 * Math.sin(t)), top: Math.round(-12 * Math.cos(t)) }]).png().toBuffer(),
     await sharp(crop).composite([{ input: ART + "intro-ring-chevron-lamp.png" }]).png().toBuffer(),
   ]
   await sharp({ create: { width: BW * 5 + 40, height: BH, channels: 3, background: "#222" } })

@@ -35,7 +35,9 @@
 //                       chevron = { x, y, bed, plate, image, lamp, outward, open, light }: layers in
 //                       one box at x, y: bed (under the chevron), plate (fixed), image (the lock, lifted along
 //                       outward [dx, dy] by open = { at, up, hold, down, dist } and dropped back),
-//                       lamp (faded in by light = { at, fade }),
+//                       lamp (faded in by light = { at, fade }); open.inner = px the plate sinks
+//                       inwards meanwhile; lights = { image, on, off, fade }: the lock's own lamps,
+//                       riding with it, lit from `on` to `off`,
 //                       zoomFrom/zoomTo = zoom at start/end (1 = whole picture),
 //                       wordmark = { title, sub, from, fade, x, y, scale }: TV-style
 //                       "… presents" ident (emblem + STARGATE / PHOENIX + PRESENTS) centred at
@@ -376,13 +378,26 @@ clips.forEach((c, i) => {
       const a = Number(o.at), b = a + Number(o.up), h = b + Number(o.hold), e = h + Number(o.down)
       const f = `if(lt(t,${a}),0,if(lt(t,${b}),((t-${a})/${o.up})*((t-${a})/${o.up})*(3-2*(t-${a})/${o.up}),if(lt(t,${h}),1,if(lt(t,${e}),1-((t-${h})/${o.down})*((t-${h})/${o.down}),0))))`
       const [ux, uy] = ch.outward
-      chains.push(
-        (ch.plate ? `${extra("plate", ch.plate)}format=rgba[plate${i}];${src}[plate${i}]overlay=x=${Number(ch.x)}:y=${Number(ch.y)}:format=auto[plated${i}];` : "") +
-        `${extra("chev", ch.image)}format=rgba[chev${i}];` +
-          `${ch.plate ? `[plated${i}]` : src}[chev${i}]overlay=x='${ch.x}+${ux * Number(o.dist)}*(${f})':y='${ch.y}+${uy * Number(o.dist)}*(${f})':format=auto[chevd${i}];` +
-          `${extra("lamp", ch.lamp)}format=rgba,fade=t=in:st=${Number(ch.light.at)}:d=${Number(ch.light.fade)}:alpha=1[lamp${i}];` +
-          `[chevd${i}][lamp${i}]overlay=x=${Number(ch.x)}:y=${Number(ch.y)}:format=auto[lit${i}]`,
-      )
+      const mv = (dist) => `x='${ch.x}+${ux * dist}*(${f})':y='${ch.y}+${uy * dist}*(${f})'`
+      // the plate sinks inwards (open.inner px) while the lock lifts outwards (open.dist px)
+      let parts = ""
+      let cur = src
+      if (ch.plate) {
+        parts += `${extra("plate", ch.plate)}format=rgba[plate${i}];${cur}[plate${i}]overlay=${mv(-Number(o.inner ?? 0))}:format=auto[plated${i}];`
+        cur = `[plated${i}]`
+      }
+      parts += `${extra("chev", ch.image)}format=rgba[chev${i}];${cur}[chev${i}]overlay=${mv(Number(o.dist))}:format=auto[chevd${i}];`
+      cur = `[chevd${i}]`
+      if (ch.lights) {
+        // the lock's own lamps: on only while it is open, riding with it
+        const L = ch.lights
+        parts += `${extra("lights", L.image)}format=rgba,fade=t=in:st=${Number(L.on)}:d=${Number(L.fade)}:alpha=1,fade=t=out:st=${Number(L.off)}:d=${Number(L.fade)}:alpha=1[lights${i}];` +
+          `${cur}[lights${i}]overlay=${mv(Number(o.dist))}:format=auto[lightsd${i}];`
+        cur = `[lightsd${i}]`
+      }
+      parts += `${extra("lamp", ch.lamp)}format=rgba,fade=t=in:st=${Number(ch.light.at)}:d=${Number(ch.light.fade)}:alpha=1[lamp${i}];` +
+        `${cur}[lamp${i}]overlay=x=${Number(ch.x)}:y=${Number(ch.y)}:format=auto[lit${i}]`
+      chains.push(parts)
       src = `[lit${i}]`
     }
     chains.push(
