@@ -112,7 +112,14 @@
       "in": "cut",
       "kind": "shot",
       "name": "Ala'rak",
-      "image": "session-001-intro-alarak-3.webp"
+      "image": "session-001-intro-alarak-3.webp",
+      "parallax": {
+        "anchor": [
+          0.45,
+          0.9
+        ],
+        "grow": 0.045
+      }
     },
     {
       "at": 9.4,
@@ -142,7 +149,14 @@
       "kind": "shot",
       "name": "Darven",
       "image": "session-001-intro-3.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.66,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 15.2125,

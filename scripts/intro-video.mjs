@@ -263,7 +263,7 @@ const sides = new Map()
 for (const c of clips) if (c.kind === "shot" && c.name && !sides.has(c.name)) sides.set(c.name, sides.size % 2 === 0)
 
 // filter chain that turns a still picture into a moving camera shot
-function glide(c, frames) {
+function glide(c, frames, extra = null) {
   // camera glides over a picture drawn for this shot, along a gentle curve (quadratic Bézier:
   // from → towards bend → to; points are the view centre as fractions of the picture) while
   // zooming from zoomFrom to zoomTo. Rendered with ffmpeg's perspective filter, which samples
@@ -296,12 +296,22 @@ function glide(c, frames) {
     cx = `(${cx}+(${sx0})+((${sx1})-(${sx0}))*${k})`
     cy = `(${cy}+(${sy0})+((${sy1})-(${sy0}))*${k})`
   }
-  const L = `W*(${cx}-0.5/${z})`
-  const R = `W*(${cx}+0.5/${z})`
-  const T = `H*(${cy}-0.5/${z})`
-  const B = `H*(${cy}+0.5/${z})`
+  let zz = z
+  if (extra) {
+    // a layer that also grows by `grow` over the shot about `anchor` (fractions of the picture):
+    // the same camera, with the zoom times m and the view centre moved so the anchor stays put
+    const [ax, ay] = extra.anchor
+    const m = `(1+${Number(extra.grow)}*${k})`
+    cx = `(${ax}-(${ax}-(${cx}))/${m})`
+    cy = `(${ay}-(${ay}-(${cy}))/${m})`
+    zz = `(${z}*${m})`
+  }
+  const L = `W*(${cx}-0.5/${zz})`
+  const R = `W*(${cx}+0.5/${zz})`
+  const T = `H*(${cy}-0.5/${zz})`
+  const B = `H*(${cy}+0.5/${zz})`
   return (
-    `scale=${W * 2}:${H * 2}:flags=lanczos,format=yuv444p,` +
+    `scale=${W * 2}:${H * 2}:flags=lanczos,format=${extra ? "yuva444p" : "yuv444p"},` +
     `perspective=x0='${L}':y0='${T}':x1='${R}':y1='${T}':x2='${L}':y2='${B}':x3='${R}':y3='${B}':interpolation=cubic:eval=frame,` +
     `scale=${W}:${H}:flags=lanczos,`
   )
@@ -431,7 +441,20 @@ clips.forEach((c, i) => {
           : "") +
         `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=66:fontcolor=white:${shade}:x=${ink(114)}:y=h-112`
     }
-    inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
+    // parallax = { anchor, grow }: the picture split by scripts/parallax-layers.mjs into its
+    // surroundings (<image>-plate.webp) and the subject (<image>-fg.png); the subject grows by
+    // `grow` about `anchor` over the shot on top of the camera move, so it stands out a little
+    const px = c.parallax
+    const stem = c.image.replace(/\.[^.]+$/, "")
+    inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, px ? `${stem}-plate.webp` : c.image))
+    if (px) {
+      chains.push(
+        `[${i}:v]${glide(move, frames)}format=yuv444p[${lbl}bg];` +
+          `[XIN:fg${i}]format=rgba,${glide(move, frames, px)}format=yuva444p[${lbl}fg];` +
+          `[${lbl}bg][${lbl}fg]overlay=format=auto,format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`,
+      )
+      extraInputs.push({ tag: `fg${i}`, image: `${stem}-fg.png`, dur: c.dur })
+    } else
     chains.push(`[${i}:v]${glide(move, frames)}format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`)
     if (c.flash) chains.push(flashOver(`${lbl}nf`, lbl, c))
   } else {
