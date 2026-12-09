@@ -11,6 +11,7 @@ import { createRequire } from "node:module"
 const sharp = createRequire(import.meta.url)("sharp")
 const ROOT = new URL("..", import.meta.url).pathname
 const ART = ROOT + "sessions/art/"
+const OUT = process.env.OUT_DIR ? process.env.OUT_DIR.replace(/\/?$/, "/") : ART // LIGHT_DESIGN mocks go elsewhere
 const CX = 1212.4, CY = 1067 // ring centre (fitted on the inner edge, rms 1.2 px)
 const C = -56.05 // the chevron's clock angle (picture turned by -16 degrees)
 // the layers' box in the picture, and the outlines in it (px, traced on a 4x enlargement)
@@ -91,34 +92,60 @@ for (let j = 0; j < BH; j++)
     for (let k = 0; k < 3; k++) lamp[o + k] = Math.min(255, Math.round(glass * lens[k] + (1 - glass) * rim[k]))
     lamp[o + 3] = lampA[m]
   }
-// the lock's own lights: a row of small lamps let into each bar of the V (dark glass when off),
-// on the centre line of each bar's inner face (measured: right bar x = 164 + 0.53 (y - 140),
-// bottom bar y = 198 + 0.02 (x - 100)), so they run straight along the bar,
-// and a layer with them lit, which the renderer shows only while the lock is open
-const LIGHTS = [
-  ...[0, 1, 2].map((n) => { const s = 0.07 + n * 0.32, e = s + 0.2; const P = [155.5, 124], Q = [183.1, 176]; return [P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s, P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e] }),
-  ...[0, 1, 2].map((n) => { const s = 0.07 + n * 0.32, e = s + 0.2; const P = [98, 198], Q = [184, 199.7]; return [P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s, P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e] }),
+// the lock's own lights, let into the two legs of the V (dark glass when off), and a layer with
+// them lit, which the renderer shows only while the lock is open. Each leg is given by its two long
+// edges (measured on the lock's outline): a point is (u along the leg, f across it, 0 = the edge on
+// the V's inside, 1 = the outer edge), so the lamps follow the leg whatever its taper.
+// Each lamp is a capsule [x1, y1, x2, y2, half-width]; LIGHT_DESIGN picks one of the designs below.
+// a leg: its two long edges as lines [point, direction], and its centre line from a to b; a point
+// (u, f) lies on the perpendicular to the centre line at u, so "across" is square to the leg
+const leg = (inner, outer, a, b) => (u, f) => {
+  const c = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], dl = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const n = [-(b[1] - a[1]) / dl, (b[0] - a[0]) / dl]
+  const hit = ([p, d]) => { const t = ((p[0] - c[0]) * d[1] - (p[1] - c[1]) * d[0]) / (n[0] * d[1] - n[1] * d[0]); return [c[0] + n[0] * t, c[1] + n[1] * t] }
+  const pi = hit(inner), po = hit(outer)
+  return [pi[0] + (po[0] - pi[0]) * f, pi[1] + (po[1] - pi[1]) * f]
+}
+const LEGS = [
+  // the right leg: inner edge x = 145 + 0.53 (y - 110), outer edge x = 189 + 0.30 (y - 110)
+  leg([[145, 110], [0.53, 1]], [[189, 110], [0.3, 1]], [171.6, 121], [194.4, 176]),
+  // the bottom leg: inner edge y = 186 + 0.0625 (x - 90), outer edge y = 232 - 0.175 (x - 90)
+  leg([[90, 186], [1, 0.0625]], [[90, 232], [1, -0.175]], [96, 208.7], [172, 204.4]),
 ]
+const seg = (a, b, half) => [...a, ...b, half]
+const along = (leg, f, count, len, half) => [...Array(count).keys()].map((n) => { const s = (n + 0.5) / count - len / 2; return seg(leg(s, f), leg(s + len, f), half) })
+const across = (leg, count, f0, f1, half) => [...Array(count).keys()].map((n) => { const u = (n + 0.5) / count; return seg(leg(u, f0), leg(u, f1), half) })
+const marks = (leg, count, half) => [...Array(count).keys()].flatMap((n) => { const u = (n + 0.5) / count; return [seg(leg(u - 0.06, 0.2), leg(u + 0.04, 0.45), half), seg(leg(u + 0.04, 0.45), leg(u - 0.06, 0.7), half)] })
+const DESIGNS = {
+  1: (L) => along(L, 0.42, 3, 0.22, 2.6), // three capsules, a little towards the V's inside
+  2: (L) => along(L, 0.5, 3, 0.22, 2.6), // three capsules, dead centre
+  3: (L) => [seg(L(0.04, 0.45), L(0.96, 0.45), 2.0)], // one long strip
+  4: (L) => across(L, 5, 0.22, 0.68, 1.4), // five slits across the leg
+  5: (L) => across(L, 3, 0.18, 0.72, 2.2), // three broad bars across the leg
+  6: (L) => across(L, 8, 0.25, 0.65, 0.9), // a fine grille of eight slits
+  7: (L) => [0, 1, 2, 3].map((n) => { const p = L((n + 0.5) / 4, 0.45); return seg(p, p, 3.0) }), // four round lamps
+  8: (L) => [seg(L(0.06, 0.3), L(0.94, 0.3), 1.1), seg(L(0.06, 0.62), L(0.94, 0.62), 1.1)], // two thin strips
+  9: (L) => marks(L, 3, 1.2), // three small arrow marks pointing along the leg
+  10: (L) => along(L, 0.42, 2, 0.36, 2.8), // two long capsules
+}
+const DESIGN = process.env.LIGHT_DESIGN || "1"
+const LIGHTS = LEGS.flatMap((L) => DESIGNS[DESIGN](L))
 const segDist = (px, py, [x1, y1, x2, y2]) => {
-  const vx = x2 - x1, vy = y2 - y1, u = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / (vx * vx + vy * vy)))
+  const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy, u = l2 ? Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / l2)) : 0
   return Math.hypot(px - x1 - u * vx, py - y1 - u * vy)
 }
-const HALF = 2.6 // half the width of a lamp, px (the right bar's face is only ~8 px wide at its foot)
 const lockLit = Buffer.alloc(BW * BH * 4)
-const lockLitN = [0, 1, 2].map(() => Buffer.alloc(BW * BH * 4))
 const lightA = new Uint8Array(BW * BH)
-const lightD = new Float32Array(BW * BH).fill(99)
-const lightN = new Uint8Array(BW * BH) // which lamp of its bar (0 outer ... 2 inner, by the V's point)
+const lightW = new Float32Array(BW * BH) // 1 on a lamp's centre line, 0 at its edge
 for (let j = 0; j < BH; j++)
   for (let i = 0; i < BW; i++) {
     const m = j * BW + i, o = m * 4
-    const ds = LIGHTS.map((L) => segDist(i + 0.5, j + 0.5, L))
-    const d = Math.min(...ds)
-    lightN[m] = ds.indexOf(d) % 3
-    if (d > HALF + 2.6) continue
-    const glass = Math.max(0, Math.min(1, HALF + 0.5 - d)) // 1 inside the lamp, soft edge
-    const socket = Math.max(0, Math.min(1, HALF + 1.5 - d)) * (1 - glass) // a dark recess round it
-    const bezel = Math.max(0, 1 - Math.abs(d - (HALF + 1.9)) / 0.7) // a thin bright metal rim round the socket
+    let e = 99, w = 0 // e: distance outside the nearest lamp's edge
+    for (const L of LIGHTS) { const d = segDist(i + 0.5, j + 0.5, L); if (d - L[4] < e) { e = d - L[4]; w = Math.max(0, 1 - d / L[4]) } }
+    if (e > 2.6) continue
+    const glass = Math.max(0, Math.min(1, 0.5 - e)) // 1 inside the lamp, soft edge
+    const socket = Math.max(0, Math.min(1, 1.5 - e)) * (1 - glass) // a dark recess round it
+    const bezel = Math.max(0, 1 - Math.abs(e - 1.9) / 0.7) // a thin bright metal rim round the socket
     // off: dark smoky amber glass in a shadowed socket, a metal bezel round it
     const off = [40, 22, 12]
     for (let k = 0; k < 3; k++) {
@@ -126,20 +153,16 @@ for (let j = 0; j < BH; j++)
       chev[o + k] = Math.round(Math.min(255, base + bezel * 70 * (1 - glass)))
     }
     lightA[m] = Math.round(glass * 255)
-    lightD[m] = d
+    lightW[m] = w
   }
-// lit: hot core, orange edge, and a little light on the bar round each lamp
+// lit: hot core, orange edge, and a little light on the leg round each lamp
 const lgA = await sharp(Buffer.from(lightA), { raw: { width: BW, height: BH, channels: 1 } }).blur(4.5).raw().toBuffer()
 for (let m = 0; m < BW * BH; m++) {
   const o = m * 4, g = (lgA[m] / 255) * (chev[o + 3] / 255), la = lightA[m] / 255
   if (la <= 0 && g <= 0.01) continue
-  const w = Math.max(0, 1 - lightD[m] / HALF), core = ramp(0.55 + 1.0 * w), glow = [255, 105, 20].map((c, k) => Math.min(255, chev[o + k] + c * 1.3 * g))
+  const core = ramp(0.55 + 1.0 * lightW[m]), glow = [255, 105, 20].map((c, k) => Math.min(255, chev[o + k] + c * 1.3 * g))
   for (let k = 0; k < 3; k++) lockLit[o + k] = Math.round(la * core[k] + (1 - la) * glow[k])
   lockLit[o + 3] = Math.round(Math.max(la, Math.min(1, g * 3)) * chev[o + 3])
-  // each lamp with the glow nearest to it, in its own layer, so they can light one after another
-  let n = lightN[m]
-  if (la <= 0) { let best = 99; for (let k = 0; k < LIGHTS.length; k++) { const dd = segDist((m % BW) + 0.5, Math.floor(m / BW) + 0.5, LIGHTS[k]); if (dd < best) { best = dd; n = k % 3 } } }
-  lockLitN[n].set(lockLit.subarray(o, o + 4), o)
 }
 // glow: the light the lamp throws on its own plate, added to the picture (baked; it rides with the
 // plate, so it stays on the plate - the bars have their own lamps)
@@ -154,12 +177,11 @@ for (let m = 0; m < BW * BH; m++) {
   lampOut[o + 3] = Math.round(a * 255)
 }
 const raw = { raw: { width: BW, height: BH, channels: 4 } }
-await sharp(chev, raw).png().toFile(ART + "intro-ring-chevron.png")
-await sharp(plate, raw).png().toFile(ART + "intro-ring-chevron-plate.png")
-await sharp(bed, raw).png().toFile(ART + "intro-ring-chevron-bed.png")
-await sharp(lampOut, raw).png().toFile(ART + "intro-ring-chevron-lamp.png")
-await sharp(lockLit, raw).png().toFile(ART + "intro-ring-chevron-lights.png")
-for (const n of [0, 1, 2]) await sharp(lockLitN[n], raw).png().toFile(ART + `intro-ring-chevron-lights-${n + 1}.png`)
+await sharp(chev, raw).png().toFile(OUT + "intro-ring-chevron.png")
+await sharp(plate, raw).png().toFile(OUT + "intro-ring-chevron-plate.png")
+await sharp(bed, raw).png().toFile(OUT + "intro-ring-chevron-bed.png")
+await sharp(lampOut, raw).png().toFile(OUT + "intro-ring-chevron-lamp.png")
+await sharp(lockLit, raw).png().toFile(OUT + "intro-ring-chevron-lights.png")
 // the chevron's outward direction (for the renderer's move), per pixel of travel
 const t = (C * Math.PI) / 180
 console.log(JSON.stringify({ x: X0, y: Y0, w: BW, h: BH, outward: [+Math.sin(t).toFixed(4), +(-Math.cos(t)).toFixed(4)] }))

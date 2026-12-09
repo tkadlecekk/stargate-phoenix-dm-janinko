@@ -80,13 +80,8 @@
           "inner": -10
         },
         "lights": {
-          "images": [
-            "intro-ring-chevron-lights-1.png",
-            "intro-ring-chevron-lights-2.png",
-            "intro-ring-chevron-lights-3.png"
-          ],
+          "image": "intro-ring-chevron-lights.png",
           "on": 2.5,
-          "stagger": 0.07,
           "off": 3.6,
           "fade": 0.06
         },
