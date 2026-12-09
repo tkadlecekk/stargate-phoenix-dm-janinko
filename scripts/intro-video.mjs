@@ -28,6 +28,8 @@
 //                       darkness; fadeIn = seconds out of darkness, pan = { from, bend, to } view
 //                       centre as [x, y] fractions of the picture along a gentle curve, or
 //                       pan = { arc: { centre, radius, from, to } } along a circle (see glide),
+//                       optionally plus pan.shift = { from, to } (a straight move added to it),
+//                       dial = { image, x, y, speed }: a turning layer (the gate's symbol track),
 //                       zoomFrom/zoomTo = zoom at start/end (1 = whole picture),
 //                       wordmark = { title, sub, from, fade, x, y, scale }: TV-style
 //                       "… presents" ident (emblem + STARGATE / PHOENIX + PRESENTS) centred at
@@ -279,6 +281,13 @@ function glide(c, frames) {
     cx = `(${ax}+${rx}*sin(${a}))`
     cy = `(${ay}-${ry}*cos(${a}))`
   }
+  if (pan.shift) {
+    // plus a straight sideways/vertical move, from shift.from to shift.to (fractions of the picture)
+    const [sx0, sy0] = pan.shift.from ?? [0, 0]
+    const [sx1, sy1] = pan.shift.to ?? [0, 0]
+    cx = `(${cx}+(${sx0})+((${sx1})-(${sx0}))*${k})`
+    cy = `(${cy}+(${sy0})+((${sy1})-(${sy0}))*${k})`
+  }
   const L = `W*(${cx}-0.5/${z})`
   const R = `W*(${cx}+0.5/${z})`
   const T = `H*(${cy}-0.5/${z})`
@@ -305,6 +314,7 @@ function flashOver(inLbl, outLbl, c) {
 const inputs = []
 const chains = []
 const ringInputs = []
+const dialInputs = []
 clips.forEach((c, i) => {
   const frames = c.frames
   const lbl = `c${i}`
@@ -320,8 +330,20 @@ clips.forEach((c, i) => {
         x: `W*${c.wordmark.x ?? 0.72}-w/2`,
         y: `H*${c.wordmark.y ?? 0.76}-h/2`,
       }
+    // dial: a picture of the gate's symbol track (a square RGBA layer centred on the ring centre)
+    // laid over the picture at x, y (pixels of the picture) and turning at `speed` degrees per
+    // second (negative = counter-clockwise), like a gate dialling; the camera moves over both
+    let src = `[${i}:v]`
+    if (c.dial) {
+      dialInputs.push(i)
+      chains.push(
+        `[DIALIN${i}]format=rgba,rotate=a='${Number(c.dial.speed)}*PI/180*t':c=none:ow=iw:oh=ih[dial${i}];` +
+          `[${i}:v][dial${i}]overlay=x=${Number(c.dial.x)}:y=${Number(c.dial.y)}:format=auto[base${i}]`,
+      )
+      src = `[base${i}]`
+    }
     chains.push(
-      `[${i}:v]${glide(c, frames)}`+
+      `${src}${glide(c, frames)}`+
         `format=yuv420p,fade=t=in:st=0:d=${Math.min(fadeIn, c.dur).toFixed(2)},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.icon ? `${lbl}pre` : lbl}]`,
     )
   } else if (c.kind === "shot") {
@@ -379,6 +401,12 @@ for (const i of ringInputs) {
   const idx = inputs.filter((x) => x === "-i").length
   inputs.push("-loop", "1", "-t", clips[i].dur.toFixed(3), "-framerate", String(FPS), "-i", await clips[i].icon.png)
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[RING${i}]`, `[${idx}:v]`)
+}
+
+for (const i of dialInputs) {
+  const idx = inputs.filter((x) => x === "-i").length
+  inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (clips[i].dur + 2 / FPS).toFixed(3), "-i", path.join(ART, clips[i].dial.image))
+  for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[DIALIN${i}]`, `[${idx}:v]`)
 }
 
 // join on the absolute timeline: after each step the stream is exactly as long as the next `at`
