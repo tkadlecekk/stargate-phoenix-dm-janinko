@@ -49,14 +49,14 @@
         "image": "intro-ring-track.png",
         "x": 250,
         "y": 105,
-        "speed": -7.6,
+        "speed": -5.148,
         "stop": {
-          "at": 2.5,
-          "ease": 0.8
+          "at": 3.6,
+          "ease": 1.0
         },
         "restart": {
-          "at": 3.67,
-          "ease": 0.45,
+          "at": 4.395,
+          "ease": 0.4,
           "speed": 9
         }
       },
@@ -72,23 +72,23 @@
           -0.5585
         ],
         "open": {
-          "at": 2.55,
+          "at": 3.65,
           "up": 0.15,
-          "hold": 0.8,
+          "hold": 0.425,
           "down": 0.12,
-          "dist": 12,
-          "inner": 8
+          "dist": -10,
+          "inner": -10
         },
         "lights": {
           "image": "intro-ring-chevron-lights.png",
-          "on": 2.58,
-          "off": 3.44,
-          "fade": 0.12
+          "on": 3.65,
+          "off": 4.225,
+          "fade": 0.06
         },
         "light": {
-          "at": 2.58,
-          "off": 3.44,
-          "fade": 0.12
+          "at": 3.65,
+          "off": 4.225,
+          "fade": 0.06
         }
       }
     },

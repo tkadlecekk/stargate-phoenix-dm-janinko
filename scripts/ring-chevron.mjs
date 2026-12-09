@@ -17,9 +17,9 @@ const C = -56.05 // the chevron's clock angle (picture turned by -16 degrees)
 const X0 = 215, Y0 = 330, BW = 258, BH = 278
 // the two bars of the V and the lamp plate between them, up to the gate's outer rim
 const CHEVRON = [[137, 110], [155, 82], [172, 65], [190, 96], [186, 106], [210, 185], [217, 206], [210, 214], [150, 219], [100, 227], [52, 241], [45, 234], [60, 209], [77, 186], [85, 180]]
-const LAMP = [[136, 125], [100, 178], [173, 183]]
+const LAMP = [[138, 109], [84, 182], [183, 189]] // the whole plate lights
 // the fixed lamp plate inside the V, up to the bars' inner edges; the rest of CHEVRON is the lock
-const PLATE = [[137, 113], [86, 182], [185, 190]]
+const PLATE = [[140, 104], [79, 184], [185, 190]] // includes the rim line along its outer side
 const BESIDE = 7.2 // the bed is copied from this many degrees beside the chevron, on the same side
 const svgPoly = (poly, fill) => `<polygon points="${poly.map(([x, y]) => `${x},${y}`).join(" ")}" fill="${fill}"/>`
 const { data, info } = await sharp(ART + "intro-ring.webp").removeAlpha().raw().toBuffer({ resolveWithObject: true })
