@@ -92,23 +92,29 @@ for (let j = 0; j < BH; j++)
     lamp[o + 3] = lampA[m]
   }
 // the lock's own lights: a row of small lamps let into each bar of the V (dark glass when off),
+// on the centre line of each bar's inner face (measured: right bar x = 164 + 0.53 (y - 140),
+// bottom bar y = 198 + 0.02 (x - 100)), so they run straight along the bar,
 // and a layer with them lit, which the renderer shows only while the lock is open
 const LIGHTS = [
-  ...[0, 1, 2].map((n) => { const s = 0.07 + n * 0.32, e = s + 0.2; const P = [156, 124], Q = [186, 176]; return [P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s, P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e] }),
-  ...[0, 1, 2].map((n) => { const s = 0.07 + n * 0.32, e = s + 0.2; const P = [98, 199], Q = [184, 197.5]; return [P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s, P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e] }),
+  ...[0, 1, 2].map((n) => { const s = 0.07 + n * 0.32, e = s + 0.2; const P = [155.5, 124], Q = [183.1, 176]; return [P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s, P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e] }),
+  ...[0, 1, 2].map((n) => { const s = 0.07 + n * 0.32, e = s + 0.2; const P = [98, 198], Q = [184, 199.7]; return [P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s, P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e] }),
 ]
 const segDist = (px, py, [x1, y1, x2, y2]) => {
   const vx = x2 - x1, vy = y2 - y1, u = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / (vx * vx + vy * vy)))
   return Math.hypot(px - x1 - u * vx, py - y1 - u * vy)
 }
-const HALF = 3.0 // half the width of a lamp, px
+const HALF = 2.6 // half the width of a lamp, px (the right bar's face is only ~8 px wide at its foot)
 const lockLit = Buffer.alloc(BW * BH * 4)
+const lockLitN = [0, 1, 2].map(() => Buffer.alloc(BW * BH * 4))
 const lightA = new Uint8Array(BW * BH)
 const lightD = new Float32Array(BW * BH).fill(99)
+const lightN = new Uint8Array(BW * BH) // which lamp of its bar (0 outer ... 2 inner, by the V's point)
 for (let j = 0; j < BH; j++)
   for (let i = 0; i < BW; i++) {
     const m = j * BW + i, o = m * 4
-    const d = Math.min(...LIGHTS.map((L) => segDist(i + 0.5, j + 0.5, L)))
+    const ds = LIGHTS.map((L) => segDist(i + 0.5, j + 0.5, L))
+    const d = Math.min(...ds)
+    lightN[m] = ds.indexOf(d) % 3
     if (d > HALF + 2.6) continue
     const glass = Math.max(0, Math.min(1, HALF + 0.5 - d)) // 1 inside the lamp, soft edge
     const socket = Math.max(0, Math.min(1, HALF + 1.5 - d)) * (1 - glass) // a dark recess round it
@@ -130,6 +136,10 @@ for (let m = 0; m < BW * BH; m++) {
   const w = Math.max(0, 1 - lightD[m] / HALF), core = ramp(0.55 + 1.0 * w), glow = [255, 105, 20].map((c, k) => Math.min(255, chev[o + k] + c * 1.3 * g))
   for (let k = 0; k < 3; k++) lockLit[o + k] = Math.round(la * core[k] + (1 - la) * glow[k])
   lockLit[o + 3] = Math.round(Math.max(la, Math.min(1, g * 3)) * chev[o + 3])
+  // each lamp with the glow nearest to it, in its own layer, so they can light one after another
+  let n = lightN[m]
+  if (la <= 0) { let best = 99; for (let k = 0; k < LIGHTS.length; k++) { const dd = segDist((m % BW) + 0.5, Math.floor(m / BW) + 0.5, LIGHTS[k]); if (dd < best) { best = dd; n = k % 3 } } }
+  lockLitN[n].set(lockLit.subarray(o, o + 4), o)
 }
 // glow: the light the lamp throws on its own plate, added to the picture (baked; it rides with the
 // plate, so it stays on the plate - the bars have their own lamps)
@@ -149,6 +159,7 @@ await sharp(plate, raw).png().toFile(ART + "intro-ring-chevron-plate.png")
 await sharp(bed, raw).png().toFile(ART + "intro-ring-chevron-bed.png")
 await sharp(lampOut, raw).png().toFile(ART + "intro-ring-chevron-lamp.png")
 await sharp(lockLit, raw).png().toFile(ART + "intro-ring-chevron-lights.png")
+for (const n of [0, 1, 2]) await sharp(lockLitN[n], raw).png().toFile(ART + `intro-ring-chevron-lights-${n + 1}.png`)
 // the chevron's outward direction (for the renderer's move), per pixel of travel
 const t = (C * Math.PI) / 180
 console.log(JSON.stringify({ x: X0, y: Y0, w: BW, h: BH, outward: [+Math.sin(t).toFixed(4), +(-Math.cos(t)).toFixed(4)] }))

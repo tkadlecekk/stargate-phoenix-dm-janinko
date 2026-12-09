@@ -404,10 +404,15 @@ clips.forEach((c, i) => {
       cur = `[chevd${i}]`
       if (ch.lights) {
         // the lock's own lamps, riding with it, over the main lamp's glow on the bars
+        // images: one layer per lamp rank (outer first), each lit `stagger` s after the one before
         const L = ch.lights
-        parts += `${extra("lights", L.image)}format=rgba,${fl(L)}[lights${i}];` +
-          `${cur}[lights${i}]overlay=${mv(Number(o.dist))}:format=auto[lightsd${i}];`
-        cur = `[lightsd${i}]`
+        const imgs = L.images ?? [L.image]
+        imgs.forEach((img, k) => {
+          const on = Number(L.on) + k * Number(L.stagger ?? 0)
+          parts += `${extra(`lights${k}`, img)}format=rgba,${fl({ ...L, on })}[lights${i}_${k}];` +
+            `${cur}[lights${i}_${k}]overlay=${mv(Number(o.dist))}:format=auto[lightsd${i}_${k}];`
+          cur = `[lightsd${i}_${k}]`
+        })
       }
       parts += `${cur}null[lit${i}]`
       chains.push(parts)
