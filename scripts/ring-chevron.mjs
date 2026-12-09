@@ -35,6 +35,10 @@ const bilinear = (sx, sy, k) => {
   const p = (yy, xx) => data[(Math.min(H - 1, Math.max(0, yy)) * W + Math.min(W - 1, Math.max(0, xx))) * 3 + k]
   return (p(y0, x0) * (1 - fx) + p(y0, x0 + 1) * fx) * (1 - fy) + (p(y0 + 1, x0) * (1 - fx) + p(y0 + 1, x0 + 1) * fx) * fy
 }
+const segDist0 = (px, py, [x1, y1, x2, y2]) => {
+  const vx = x2 - x1, vy = y2 - y1, u = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / (vx * vx + vy * vy)))
+  return Math.hypot(px - x1 - u * vx, py - y1 - u * vy)
+}
 const chevA = await mask(CHEVRON)
 // the bed has the chevron's own outline, so at rest the chevron covers it exactly
 const bedA = chevA
@@ -62,12 +66,17 @@ for (let j = 0; j < BH; j++)
     // darkened: what shows when the chevron lifts reads as the shadowed socket it sits in
     for (let k = 0; k < 3; k++) bed[o + k] = Math.round(0.3 * bilinear(sx, sy, k))
     bed[o + 3] = bedA[m]
-    // lamp: the plate's own texture, lit orange (brighter towards the middle)
+    // lamp: the plate is a faceted amber lens in a metal rim, lit from behind. The lens keeps
+    // its facets (the picture's shading, amplified) and burns hottest in the middle; the metal
+    // rim round it stays metal, only catching an orange reflection.
     const L = (0.3 * data[src] + 0.59 * data[src + 1] + 0.11 * data[src + 2]) / 255
     const core = Math.max(0, 1 - Math.hypot(i - LC[0], j - LC[1]) / LR) // 1 in the middle, 0 at the corners
-    const lit = 0.45 + 1.4 * L + 0.35 * core
-    const hue = [255, 105 + 95 * core * core, 22 + 70 * core * core]
-    for (let k = 0; k < 3; k++) lamp[o + k] = Math.min(255, Math.round(hue[k] * lit))
+    const edge = Math.min(...LAMP.map((p, n) => segDist0(i + 0.5, j + 0.5, [...p, ...LAMP[(n + 1) % LAMP.length]])))
+    const glass = Math.max(0, Math.min(1, (edge - 3.5) / 3)) // 0 on the rim, 1 on the lens
+    const I = Math.min(1.35, (0.22 + 2.2 * L) * (0.45 + 0.75 * core))
+    const lens = [255 * Math.min(1, 0.25 + I), 40 + 150 * I * I * 0.75, 8 + 70 * Math.pow(I, 3) * 0.6]
+    const rim = [0, 1, 2].map((k) => data[src + k] * 0.85 + [255, 120, 35][k] * 0.35 * (0.4 + 0.6 * L))
+    for (let k = 0; k < 3; k++) lamp[o + k] = Math.min(255, Math.round(glass * lens[k] + (1 - glass) * rim[k]))
     lamp[o + 3] = lampA[m]
   }
 // the lock's own lights: a row of small lamps let into each bar of the V (dark glass when off),
