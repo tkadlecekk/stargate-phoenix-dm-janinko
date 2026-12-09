@@ -11,29 +11,28 @@
       "kind": "buildup",
       "image": "intro-ring.webp",
       "fadeIn": 4.6,
-      "zoomFrom": 1.4,
-      "zoomTo": 1.4,
+      "zoomFrom": 4.5,
+      "zoomTo": 4.5,
       "wordmark": {
         "title": "STARGATE PHOENIX",
         "sub": "PRESENTS",
         "from": 1.6,
         "fade": 2.0,
-        "x": 0.6,
-        "y": 0.6,
-        "scale": 0.32
+        "x": 0.72,
+        "y": 0.76
       },
       "pan": {
         "arc": {
           "centre": [
-            0.49931,
-            0.485
+            0.77031,
+            1.24222
           ],
           "radius": [
-            0.09375,
-            0.16667
+            0.59688,
+            1.06111
           ],
-          "from": -60,
-          "to": -47
+          "from": -70,
+          "to": -57
         }
       }
     },
