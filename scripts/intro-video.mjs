@@ -134,7 +134,7 @@ async function titlePng(text, i, size = 68) {
   return out
 }
 // "… presents" ident as one transparent picture, drawn at 2× and scaled down for crisp edges:
-// a gate emblem (bronze ring, orange chevrons, teal glow) beside two stacked lines — STARGATE in
+// the campaign logo (phoenix in front of the gate) beside two stacked lines — STARGATE in
 // bronze, PHOENIX in fiery orange-gold with a glow — and a small teal PRESENTS between hairlines
 async function textMask(text, size, font) {
   // white text on black, cropped to the letters; used as the alpha of a gradient fill
@@ -190,41 +190,17 @@ async function wordmarkPng(wm, i) {
     { r: 255, g: 120, b: 30 },
   )
   const sub = await filled(await textMask(spaced(wm.sub ?? "PRESENTS"), 36, medium), [[0, "#bff6ff"], [1, "#4fd9e3"]], { r: 40, g: 200, b: 220 })
-  // emblem: bronze ring, nine orange chevrons, faint teal event-horizon glow
-  const E = 300
-  const chev = [...Array(9)]
-    .map((_, k) => {
-      const a = (k * 40 * Math.PI) / 180
-      const x = 150 + 112 * Math.sin(a)
-      const y = 150 - 112 * Math.cos(a)
-      return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${k * 40})"><polygon points="-24,-20 24,-20 0,18" fill="url(#o)" stroke="#2a1808" stroke-width="4"/><polygon points="-12,-12 12,-12 0,6" fill="#fff3c4" opacity="0.55"/></g>`
-    })
-    .join("")
-  const emblem = await sharp(
-    Buffer.from(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${E}" height="${E}"><defs>` +
-        `<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3a6"/><stop offset="0.5" stop-color="#b9782f"/><stop offset="1" stop-color="#5a3510"/></linearGradient>` +
-        `<linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff7a1a"/></linearGradient>` +
-        `<radialGradient id="w"><stop offset="0" stop-color="#7fe8ff" stop-opacity="0.55"/><stop offset="0.7" stop-color="#1aa7c0" stop-opacity="0.25"/><stop offset="1" stop-color="#0b3a48" stop-opacity="0"/></radialGradient>` +
-        `<filter id="gl"><feGaussianBlur stdDeviation="6"/></filter></defs>` +
-        `<circle cx="150" cy="150" r="92" fill="url(#w)"/>` +
-        `<circle cx="150" cy="150" r="112" fill="none" stroke="#2a1808" stroke-width="34"/>` +
-        `<circle cx="150" cy="150" r="112" fill="none" stroke="url(#b)" stroke-width="28"/>` +
-        `<circle cx="150" cy="150" r="96" fill="none" stroke="#7fe8ff" stroke-width="3" opacity="0.8" filter="url(#gl)"/>` +
-        `<circle cx="150" cy="150" r="96" fill="none" stroke="#7fe8ff" stroke-width="2" opacity="0.9"/>` +
-        chev +
-        `</svg>`,
-    ),
-  )
-    .png()
-    .toBuffer()
-  // layout (2× scale): emblem | stacked lines; PRESENTS centred under the lines between hairlines
+  // emblem: the campaign logo (phoenix in front of the gate), as tall as the two lines of text
+  const E = Number(wm.logoHeight ?? 340)
+  const emblem = await sharp(path.join(ROOT, wm.logo ?? tl.logo?.image ?? "intro/logo.png")).resize({ height: E }).png().toBuffer()
+  const EW = (await sharp(emblem).metadata()).width
+  // layout (2× scale): logo | stacked lines; PRESENTS centred under the lines between hairlines
   const gap = 34
   const textW = Math.max(top.w, bottom.w) - 2 * top.P
   const lineGap = -2 * top.P + 30
   const textH = top.h + bottom.h + lineGap
   const blockH = Math.max(E, textH)
-  const tx = E + gap
+  const tx = EW + gap
   const ty = (blockH - textH) / 2
   const subY = ty + textH - top.P + 18
   const Wc = tx + textW + 2 * top.P
