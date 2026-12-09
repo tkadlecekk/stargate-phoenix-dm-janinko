@@ -17,6 +17,9 @@
 //   titles              { name: small title shown above that character's name, e.g. "Jaffa" }
 //   logo                { image, corner "tr"|"tl", height (share of the frame width), margin,
 //                         opacity }: campaign logo in a corner from the first shot to the title
+//   prefix              a finished clip played before the intro (e.g. intro/prefix.mp4); its
+//                       sound is brought to the loudness of the soundtrack. Shot times stay
+//                       relative to the intro itself.
 //   shots[]             in order; each one runs from its `at` until the next shot's `at`:
 //     at                start time in the video (seconds) — move this to move a cut
 //     in                "cut" (hard cut at `at`) or "fade" (cross-fade that finishes at `at`)
@@ -39,7 +42,7 @@
 //     image             picture in sessions/art/ (buildup and shot)
 //     name              character name shown on the shot (shot); the side alternates per character
 //     label             text shown instead of the name, e.g. with a title ("Dr. Owen Hale")
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -414,6 +417,38 @@ if (audio) {
       `afade=t=out:st=${(END - 2.5).toFixed(3)}:d=2.5[aout]`,
   )
 }
+// integrated loudness (LUFS) of a file's sound, optionally a segment of it
+function loudness(file, start = 0, dur = null) {
+  const af = "ebur128=framelog=quiet"
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(start), ...(dur ? ["-t", String(dur)] : []), "-i", file, "-vn", "-af", af, "-f", "null", "-"], { encoding: "utf8" })
+  const m = [...r.stderr.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop()
+  if (!m) throw new Error(`cannot measure loudness of ${file}`)
+  return Number(m[1])
+}
+let total = END
+if (tl.prefix) {
+  // a finished clip in front: same size/rate as the intro, its sound matched to the soundtrack's
+  // loudness (a limiter keeps the raised peaks below clipping), then both joined in one encode
+  const pf = path.join(ROOT, tl.prefix)
+  // whole frames of the intro's rate, so the sound after the join stays in step with the picture
+  const raw = Number(spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", pf], { encoding: "utf8" }).stdout.trim())
+  const pframes = Math.floor(raw * FPS)
+  const pdur = pframes / FPS
+  const limited = (g) => `aresample=44100,aformat=channel_layouts=stereo,volume=${g.toFixed(2)}dB,alimiter=limit=0.89:level=false`
+  const gain = audio ? loudness(audio, Number(tl.audioStart ?? 0), END) - loudness(pf) : 0
+  console.log(`⟳ Prefix ${tl.prefix}: ${pdur.toFixed(2)} s, sound ${gain >= 0 ? "+" : ""}${gain.toFixed(1)} dB to match the soundtrack`)
+  const idx = inputs.filter((x) => x === "-i").length
+  inputs.push("-i", pf)
+  chains.push(
+    `[${idx}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${FPS},format=yuv420p,trim=end_frame=${pframes},setpts=PTS-STARTPTS[pv];` +
+      `[${idx}:a]${limited(gain)},apad,atrim=duration=${pdur},asetpts=PTS-STARTPTS[pa];` +
+      `[vout]null[iv];[aout]anull[ia];[pv][pa][iv][ia]concat=n=2:v=1:a=1[pvout][paout]`,
+  )
+  total = END + pdur
+  tl.prefixDur = pdur
+}
+const vmap = tl.prefix ? "[pvout]" : "[vout]"
+const amap = tl.prefix ? "[paout]" : "[aout]"
 fs.mkdirSync(path.dirname(outFile), { recursive: true })
 console.log(`⟳ Rendering ${clips.length} shots, ${END} s${fast ? " (fast preview)" : ""}${debug ? " with time overlay" : ""}…`)
 execFileSync(
@@ -422,10 +457,10 @@ execFileSync(
     "-y", "-hide_banner", "-loglevel", "error",
     ...inputs,
     "-filter_complex", chains.join(";"),
-    "-map", "[vout]",
-    ...(audio ? ["-map", "[aout]", "-c:a", "aac", "-b:a", "160k"] : ["-an"]),
+    "-map", vmap,
+    ...(audio ? ["-map", amap, "-c:a", "aac", "-b:a", "160k"] : ["-an"]),
     "-c:v", "libx264", "-preset", fast ? "ultrafast" : "slow", "-crf", fast ? "30" : "24",
-    "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", END.toFixed(3),
+    "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", total.toFixed(3),
     outFile,
   ],
   { stdio: "inherit" },
@@ -433,8 +468,8 @@ execFileSync(
 // poster for the site: one second into the first character shot (the video starts in darkness)
 if (outFile === path.join(ART, "intro.mp4")) {
   const first = clips.find((c) => c.kind === "shot")
-  execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-ss", String((first?.at ?? 0) + 1), "-i", outFile, "-frames:v", "1", "-q:v", "3", path.join(ART, "intro.jpg")])
+  execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-ss", String((tl.prefixDur ?? 0) + (first?.at ?? 0) + 1), "-i", outFile, "-frames:v", "1", "-q:v", "3", path.join(ART, "intro.jpg")])
 }
 fs.rmSync(tmp, { recursive: true, force: true })
 const mb = (fs.statSync(outFile).size / 1048576).toFixed(1)
-console.log(`✔ ${path.relative(ROOT, outFile)} (${mb} MB, ${END} s${audio ? ", with audio" : ", silent"})`)
+console.log(`✔ ${path.relative(ROOT, outFile)} (${mb} MB, ${total.toFixed(1)} s${audio ? ", with audio" : ", silent"})`)
