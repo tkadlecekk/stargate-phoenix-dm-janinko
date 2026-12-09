@@ -49,7 +49,38 @@
         "image": "intro-ring-track.png",
         "x": 250,
         "y": 105,
-        "speed": -7
+        "speed": -7,
+        "stop": {
+          "at": 2.68,
+          "ease": 0.8
+        },
+        "restart": {
+          "at": 3.45,
+          "ease": 0.5,
+          "speed": 9
+        }
+      },
+      "chevron": {
+        "x": 215,
+        "y": 330,
+        "bed": "intro-ring-chevron-bed.png",
+        "image": "intro-ring-chevron.png",
+        "lamp": "intro-ring-chevron-lamp.png",
+        "outward": [
+          -0.8295,
+          -0.5585
+        ],
+        "open": {
+          "at": 2.75,
+          "up": 0.18,
+          "hold": 0.15,
+          "down": 0.12,
+          "dist": 12
+        },
+        "light": {
+          "at": 3.22,
+          "fade": 0.12
+        }
       }
     },
     {

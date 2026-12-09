@@ -8,7 +8,7 @@ const SRC = ROOT + "sessions/art/intro-ring.webp"
 const OUT = ROOT + "sessions/art/intro-ring-track.png"
 const CX = 1212, CY = 1067 // ring centre (fitted on the inner edge: 1212.4, 1067.0; rms 1.2 px)
 const R0 = 841, R1 = 958 // inner rim edge … groove under the outer ring
-const CHEVRONS = [0, -40.5, -68.75] // clock angles of the chevrons whose tips reach the track
+const CHEVRONS = [-15.8, -56.05, -84.75] // clock angles of the chevrons whose tips reach the track (picture turned by -16 degrees)
 const TIP_R = 925, TIP_HALF = 4.5, SHIFT = 6 // patch r ≥ TIP_R within ±TIP_HALF° from θ+SHIFT°
 const S = 2 * (R1 + 4)
 const { data, info } = await sharp(SRC).removeAlpha().raw().toBuffer({ resolveWithObject: true })

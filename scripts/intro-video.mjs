@@ -29,7 +29,13 @@
 //                       centre as [x, y] fractions of the picture along a gentle curve, or
 //                       pan = { arc: { centre, radius, from, to } } along a circle (see glide),
 //                       optionally plus pan.shift = { from, to } (a straight move added to it),
-//                       dial = { image, x, y, speed }: a turning layer (the gate's symbol track),
+//                       dial = { image, x, y, speed, stop, restart }: a turning layer (the gate's
+//                       symbol track); stop = { at, ease } brakes to a halt by `at` over `ease` s,
+//                       restart = { at, ease, speed } speeds up again to `speed` (degrees/s),
+//                       chevron = { x, y, bed, image, lamp, outward, open, light }: three layers in
+//                       one box at x, y: bed (under the chevron), image (the chevron, lifted along
+//                       outward [dx, dy] by open = { at, up, hold, down, dist } and dropped back),
+//                       lamp (faded in by light = { at, fade }),
 //                       zoomFrom/zoomTo = zoom at start/end (1 = whole picture),
 //                       wordmark = { title, sub, from, fade, x, y, scale }: TV-style
 //                       "… presents" ident (emblem + STARGATE / PHOENIX + PRESENTS) centred at
@@ -314,7 +320,21 @@ function flashOver(inLbl, outLbl, c) {
 const inputs = []
 const chains = []
 const ringInputs = []
-const dialInputs = []
+const extraInputs = []
+// the dial's angle in degrees at time t: constant speed, optionally braking to a halt and later
+// speeding up again (see the header)
+function dialAngle(d) {
+  const v0 = Number(d.speed)
+  if (!d.stop) return `${v0}*t`
+  const t2 = Number(d.stop.at), D = Number(d.stop.ease), t1 = t2 - D
+  const S = v0 * (t1 + D / 2)
+  let rest = `${S}`
+  if (d.restart) {
+    const t4 = Number(d.restart.at), A = Number(d.restart.ease), v1 = Number(d.restart.speed)
+    rest = `if(lt(t,${t4}),${S},if(lt(t,${t4 + A}),${S}+${v1}*(t-${t4})*(t-${t4})/${2 * A},${S + (v1 * A) / 2}+${v1}*(t-${t4 + A})))`
+  }
+  return `if(lt(t,${t1}),${v0}*t,if(lt(t,${t2}),${v0 * t1}+${v0}*((t-${t1})-(t-${t1})*(t-${t1})/${2 * D}),${rest}))`
+}
 clips.forEach((c, i) => {
   const frames = c.frames
   const lbl = `c${i}`
@@ -334,13 +354,35 @@ clips.forEach((c, i) => {
     // laid over the picture at x, y (pixels of the picture) and turning at `speed` degrees per
     // second (negative = counter-clockwise), like a gate dialling; the camera moves over both
     let src = `[${i}:v]`
+    const extra = (tag, image) => {
+      extraInputs.push({ tag: `${tag}${i}`, image, dur: c.dur })
+      return `[XIN:${tag}${i}]`
+    }
+    const ch = c.chevron
+    if (ch) {
+      chains.push(`${extra("bed", ch.bed)}format=rgba[bed${i}];${src}[bed${i}]overlay=x=${Number(ch.x)}:y=${Number(ch.y)}:format=auto[bedded${i}]`)
+      src = `[bedded${i}]`
+    }
     if (c.dial) {
-      dialInputs.push(i)
       chains.push(
-        `[DIALIN${i}]format=rgba,rotate=a='${Number(c.dial.speed)}*PI/180*t':c=none:ow=iw:oh=ih[dial${i}];` +
-          `[${i}:v][dial${i}]overlay=x=${Number(c.dial.x)}:y=${Number(c.dial.y)}:format=auto[base${i}]`,
+        `${extra("dial", c.dial.image)}format=rgba,rotate=a='(${dialAngle(c.dial)})*PI/180':c=none:ow=iw:oh=ih[dial${i}];` +
+          `${src}[dial${i}]overlay=x=${Number(c.dial.x)}:y=${Number(c.dial.y)}:format=auto[base${i}]`,
       )
       src = `[base${i}]`
+    }
+    if (ch) {
+      // the chevron lifts out along `outward` (eased) and drops back in (accelerating, a clunk)
+      const o = ch.open
+      const a = Number(o.at), b = a + Number(o.up), h = b + Number(o.hold), e = h + Number(o.down)
+      const f = `if(lt(t,${a}),0,if(lt(t,${b}),((t-${a})/${o.up})*((t-${a})/${o.up})*(3-2*(t-${a})/${o.up}),if(lt(t,${h}),1,if(lt(t,${e}),1-((t-${h})/${o.down})*((t-${h})/${o.down}),0))))`
+      const [ux, uy] = ch.outward
+      chains.push(
+        `${extra("chev", ch.image)}format=rgba[chev${i}];` +
+          `${src}[chev${i}]overlay=x='${ch.x}+${ux * Number(o.dist)}*(${f})':y='${ch.y}+${uy * Number(o.dist)}*(${f})':format=auto[chevd${i}];` +
+          `${extra("lamp", ch.lamp)}format=rgba,fade=t=in:st=${Number(ch.light.at)}:d=${Number(ch.light.fade)}:alpha=1[lamp${i}];` +
+          `[chevd${i}][lamp${i}]overlay=x=${Number(ch.x)}:y=${Number(ch.y)}:format=auto[lit${i}]`,
+      )
+      src = `[lit${i}]`
     }
     chains.push(
       `${src}${glide(c, frames)}`+
@@ -403,10 +445,10 @@ for (const i of ringInputs) {
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[RING${i}]`, `[${idx}:v]`)
 }
 
-for (const i of dialInputs) {
-  const idx = inputs.filter((x) => x === "-i").length
-  inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (clips[i].dur + 2 / FPS).toFixed(3), "-i", path.join(ART, clips[i].dial.image))
-  for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[DIALIN${i}]`, `[${idx}:v]`)
+for (const x of extraInputs) {
+  const idx = inputs.filter((v) => v === "-i").length
+  inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (x.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, x.image))
+  for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[XIN:${x.tag}]`, `[${idx}:v]`)
 }
 
 // join on the absolute timeline: after each step the stream is exactly as long as the next `at`
