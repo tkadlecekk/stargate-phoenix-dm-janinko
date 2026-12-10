@@ -387,10 +387,15 @@ clips.forEach((c, i) => {
       src = `[base${i}]`
     }
     if (ch) {
-      // the chevron lifts out along `outward` (eased) and drops back in (accelerating, a clunk)
+      // the chevron's travel, 0 (seated) .. 1 (open), like a machine: it opens with a hard start,
+      // runs out and overshoots a hair (open.overshoot, as a fraction of the travel) before it
+      // settles - an ease-out-back - and it closes with a hard start and a soft landing in its seat
+      // (an ease-out cubic)
       const o = ch.open
       const a = Number(o.at), b = a + Number(o.up), h = b + Number(o.hold), e = h + Number(o.down)
-      const f = `if(lt(t,${a}),0,if(lt(t,${b}),((t-${a})/${o.up})*((t-${a})/${o.up})*(3-2*(t-${a})/${o.up}),if(lt(t,${h}),1,if(lt(t,${e}),1-((t-${h})/${o.down})*((t-${h})/${o.down}),0))))`
+      const c1 = Number(o.overshoot ?? 1.4), c3 = c1 + 1
+      const uo = `((t-${a})/${o.up}-1)`, uc = `(1-(t-${h})/${o.down})`
+      const f = `if(lt(t,${a}),0,if(lt(t,${b}),1+${c3}*${uo}*${uo}*${uo}+${c1}*${uo}*${uo},if(lt(t,${h}),1,if(lt(t,${e}),${uc}*${uc}*${uc},0))))`
       const [ux, uy] = ch.outward
       const mv = (dist) => `x='${ch.x}+${ux * dist}*(${f})':y='${ch.y}+${uy * dist}*(${f})'`
       // the plate sinks inwards (open.inner px) while the lock lifts outwards (open.dist px)
