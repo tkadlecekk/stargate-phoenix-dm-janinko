@@ -387,29 +387,38 @@ clips.forEach((c, i) => {
       src = `[base${i}]`
     }
     if (ch) {
-      // the chevron's travel, 0 (seated) .. 1 (open), like a machine: it opens with a hard start,
-      // runs out and overshoots a hair (open.overshoot, as a fraction of the travel) before it
-      // settles - an ease-out-back - and it closes with a hard start and a soft landing in its seat
-      // (an ease-out cubic)
+      // the chevron's travel, 0 (seated) .. 1 (open): heavy parts - each move gathers speed and
+      // eases to a stop (a quintic smootherstep, no jolt at either end), out on unlocking and back in
+      // on locking. The layers are laid at a fixed place and shifted inside their own frame by
+      // ffmpeg's perspective filter, which samples between pixels: overlay positions are whole
+      // pixels of the picture, which the camera blows up ~2.4x, so the parts jumped a pixel at a time
+      // (and the last step of a soft landing came late, as a second little jump)
       const o = ch.open
       const a = Number(o.at), b = a + Number(o.up), h = b + Number(o.hold), e = h + Number(o.down)
-      const c1 = Number(o.overshoot ?? 1.4), c3 = c1 + 1
-      const uo = `((t-${a})/${o.up}-1)`, uc = `(1-(t-${h})/${o.down})`
-      const f = `if(lt(t,${a}),0,if(lt(t,${b}),1+${c3}*${uo}*${uo}*${uo}+${c1}*${uo}*${uo},if(lt(t,${h}),1,if(lt(t,${e}),${uc}*${uc}*${uc},0))))`
+      const T = `((in-1)/${FPS})` // the layer's frames count from 1, from the shot's start
+      const ss = (u) => `(${u}*${u}*${u}*(${u}*(6*${u}-15)+10))`
+      const uo = `((${T}-${a})/${o.up})`, uc = `((${T}-${h})/${o.down})`
+      const f = `if(lt(${T},${a}),0,if(lt(${T},${b}),${ss(uo)},if(lt(${T},${h}),1,if(lt(${T},${e}),1-${ss(uc)},0))))`
       const [ux, uy] = ch.outward
-      const mv = (dist) => `x='${ch.x}+${ux * dist}*(${f})':y='${ch.y}+${uy * dist}*(${f})'`
+      // shift a layer by dist px along `outward`, scaled by the travel: the output's corners are
+      // taken from the source shifted back
+      const shift = (dist) => {
+        const dx = `(${ux * dist})*(${f})`, dy = `(${uy * dist})*(${f})`
+        return `,format=yuva444p,perspective=x0='-${dx}':y0='-${dy}':x1='W-${dx}':y1='-${dy}':x2='-${dx}':y2='H-${dy}':x3='W-${dx}':y3='H-${dy}':interpolation=cubic:eval=frame`
+      }
+      const mv = () => `x=${ch.x}:y=${ch.y}`
       // the plate sinks inwards (open.inner px) while the lock lifts outwards (open.dist px)
       let parts = ""
       let cur = src
       if (ch.plate) {
-        parts += `${extra("plate", ch.plate)}format=rgba[plate${i}];${cur}[plate${i}]overlay=${mv(-Number(o.inner ?? 0))}:format=auto[plated${i}];`
+        parts += `${extra("plate", ch.plate)}format=rgba${shift(-Number(o.inner ?? 0))}[plate${i}];${cur}[plate${i}]overlay=${mv()}:format=auto[plated${i}];`
         cur = `[plated${i}]`
       }
       // the lamp, riding with the plate (optionally going out again at light.off)
       const fl = (x) => `fade=t=in:st=${Number(x.on ?? x.at)}:d=${Number(x.fade)}:alpha=1${x.off != null ? `,fade=t=out:st=${Number(x.off)}:d=${Number(x.fade)}:alpha=1` : ""}`
-      parts += `${extra("lamp", ch.lamp)}format=rgba,${fl(ch.light)}[lamp${i}];${cur}[lamp${i}]overlay=${mv(-Number(o.inner ?? 0))}:format=auto[lamped${i}];`
+      parts += `${extra("lamp", ch.lamp)}format=rgba,${fl(ch.light)}${shift(-Number(o.inner ?? 0))}[lamp${i}];${cur}[lamp${i}]overlay=${mv()}:format=auto[lamped${i}];`
       cur = `[lamped${i}]`
-      parts += `${extra("chev", ch.image)}format=rgba[chev${i}];${cur}[chev${i}]overlay=${mv(Number(o.dist))}:format=auto[chevd${i}];`
+      parts += `${extra("chev", ch.image)}format=rgba${shift(Number(o.dist))}[chev${i}];${cur}[chev${i}]overlay=${mv()}:format=auto[chevd${i}];`
       cur = `[chevd${i}]`
       if (ch.lights) {
         // the lock's own lamps, riding with it, over the main lamp's glow on the bars
@@ -418,8 +427,8 @@ clips.forEach((c, i) => {
         const imgs = L.images ?? [L.image]
         imgs.forEach((img, k) => {
           const on = Number(L.on) + k * Number(L.stagger ?? 0)
-          parts += `${extra(`lights${k}`, img)}format=rgba,${fl({ ...L, on })}[lights${i}_${k}];` +
-            `${cur}[lights${i}_${k}]overlay=${mv(Number(o.dist))}:format=auto[lightsd${i}_${k}];`
+          parts += `${extra(`lights${k}`, img)}format=rgba,${fl({ ...L, on })}${shift(Number(o.dist))}[lights${i}_${k}];` +
+            `${cur}[lights${i}_${k}]overlay=${mv()}:format=auto[lightsd${i}_${k}];`
           cur = `[lightsd${i}_${k}]`
         })
       }
