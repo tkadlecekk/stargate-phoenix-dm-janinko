@@ -357,7 +357,11 @@ clips.forEach((c, i) => {
       c.icon = {
         from: Number(c.wordmark.from ?? 1.8),
         fd: Number(c.wordmark.fade ?? 1.4),
-        png: wordmarkPng(c.wordmark, i),
+        // image: a ready full-frame transparent picture (any size of the frame's shape, e.g. the
+        // title set in HTML and matted - intro/wordmark.png), laid over the whole frame
+        png: c.wordmark.image
+          ? sharp(path.join(ROOT, c.wordmark.image)).resize(W, H).png().toFile(path.join(tmp, `wm${i}.png`)).then(() => path.join(tmp, `wm${i}.png`))
+          : wordmarkPng(c.wordmark, i),
         // centred on a point given as fractions of the frame (default: the dark inside of the ring)
         x: `W*${c.wordmark.x ?? 0.72}-w/2`,
         y: `H*${c.wordmark.y ?? 0.76}-h/2`,

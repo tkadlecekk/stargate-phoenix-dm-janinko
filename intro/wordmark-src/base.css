@@ -1,0 +1,9 @@
+@font-face{font-family:Cinzel;src:url(Cinzel.ttf)}
+@font-face{font-family:Michroma;src:url(Michroma.ttf)}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#000}
+body{background:url(bg.png) 0 0/1280px 720px no-repeat;position:relative}
+.t{position:absolute;left:640px;top:440px;width:600px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.metal{background:linear-gradient(180deg,#fff4d6 0%,#e9c27a 38%,#a86c2c 62%,#f3d08c 78%,#7a4a18 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.fire{background:linear-gradient(180deg,#fff1b8 0%,#ffb347 45%,#ff6a1a 75%,#b8320a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hair{display:flex;align-items:center;gap:14px;width:100%;justify-content:center}
+.hair:before,.hair:after{content:"";height:1px;flex:1;max-width:120px}

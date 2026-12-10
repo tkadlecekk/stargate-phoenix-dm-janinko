@@ -18,8 +18,9 @@
         "sub": "PRESENTS",
         "from": 1.6,
         "fade": 2.0,
-        "x": 0.72,
-        "y": 0.76
+        "x": 0.5,
+        "y": 0.5,
+        "image": "intro/wordmark.png"
       },
       "pan": {
         "arc": {
