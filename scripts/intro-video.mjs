@@ -336,6 +336,10 @@ const extraInputs = []
 // the dial's angle in degrees at time t: constant speed, optionally braking to a halt and later
 // speeding up again (see the header)
 function dialAngle(d) {
+  // from: the angle at the shot's start (so a slower dial can still halt where it did)
+  return `(${Number(d.from ?? 0)})+(${dialTravel(d)})`
+}
+function dialTravel(d) {
   const v0 = Number(d.speed)
   if (!d.stop) return `${v0}*t`
   const t2 = Number(d.stop.at), D = Number(d.stop.ease), t1 = t2 - D

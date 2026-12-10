@@ -50,7 +50,7 @@
         "image": "intro-ring-track.png",
         "x": 250,
         "y": 105,
-        "speed": -8.627,
+        "speed": -6.47,
         "stop": {
           "at": 2.25,
           "ease": 0.8
@@ -58,8 +58,9 @@
         "restart": {
           "at": 4.11,
           "ease": 0.8,
-          "speed": 8.627
-        }
+          "speed": 6.470
+        },
+        "from": -3.99
       },
       "chevron": {
         "x": 215,
