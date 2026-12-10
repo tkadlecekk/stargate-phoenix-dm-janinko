@@ -23,7 +23,7 @@ const LAMP = [[138, 109], [84, 182], [183, 189]] // the whole plate lights
 const PLATE = [[140, 104], [79, 184], [185, 190]] // includes the rim line along its outer side
 const BESIDE = 7.2 // the bed is copied from this many degrees beside the chevron, on the same side
 const svgPoly = (poly, fill) => `<polygon points="${poly.map(([x, y]) => `${x},${y}`).join(" ")}" fill="${fill}"/>`
-const { data, info } = await sharp(ART + "intro-ring.webp").removeAlpha().raw().toBuffer({ resolveWithObject: true })
+const { data, info } = await sharp(process.env.RING_IMAGE || ART + "intro-ring.webp").removeAlpha().raw().toBuffer({ resolveWithObject: true })
 const W = info.width, H = info.height
 const svg = (body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${BW}" height="${BH}">${body}</svg>`)
 const mask = async (poly, grow = 0, blur = 0.6) => {
