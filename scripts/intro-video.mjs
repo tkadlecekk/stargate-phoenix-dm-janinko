@@ -521,7 +521,10 @@ clips.forEach((c, i) => {
     // closing title: picture drawn for it with a slow push-in, and the title in the same bronze
     // capitals as the wordmark, fading in (plain dark background when there is no picture)
     const appear = (c.fadesIn ? FADE : 0) + Number(c.titleAfter ?? 0.4)
-    c.icon = { from: appear, fd: Number(c.titleFade ?? 1.0), png: titlePng(c.title ?? "STARGATE PHOENIX", i, Number(c.titleSize ?? 68)), x: "(W-w)/2", y: `H*${c.titleY ?? 0.72}-h/2` }
+    // titleImage: a ready full-frame transparent picture (like wordmark.image) instead of drawn text
+    c.icon = c.titleImage
+      ? { from: appear, fd: Number(c.titleFade ?? 1.0), png: sharp(path.join(ROOT, c.titleImage)).resize(W, H).png().toFile(path.join(tmp, `title${i}.png`)).then(() => path.join(tmp, `title${i}.png`)), x: "0", y: "0" }
+      : { from: appear, fd: Number(c.titleFade ?? 1.0), png: titlePng(c.title ?? "STARGATE PHOENIX", i, Number(c.titleSize ?? 68)), x: "(W-w)/2", y: `H*${c.titleY ?? 0.72}-h/2` }
     if (c.image) inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
     else inputs.push("-f", "lavfi", "-t", (c.dur + 2 / FPS).toFixed(3), "-i", `color=c=0x04070d:s=${W}x${H}:r=${FPS}`)
     chains.push(
