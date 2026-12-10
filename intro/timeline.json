@@ -583,7 +583,7 @@
       "at": 55.6,
       "in": "cut",
       "kind": "title",
-      "image": "intro-title.webp",
+      "image": "intro-title-gate.webp",
       "pan": {
         "from": [
           0.5,
@@ -596,11 +596,10 @@
       },
       "zoomFrom": 1.0,
       "zoomTo": 1.06,
-      "titleY": 0.86,
       "flash": 0.5,
       "titleAfter": 0,
       "titleFade": 0.05,
-      "titleSize": 76
+      "titleImage": "intro/title.png"
     }
   ],
   "titles": {
