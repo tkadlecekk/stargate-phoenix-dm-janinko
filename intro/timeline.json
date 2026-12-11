@@ -11,28 +11,86 @@
       "kind": "buildup",
       "image": "intro-ring.webp",
       "fadeIn": 4.6,
-      "zoomFrom": 6,
-      "zoomTo": 6,
+      "zoomFrom": 2.42,
+      "zoomTo": 2.42,
       "wordmark": {
         "title": "STARGATE PHOENIX",
         "sub": "PRESENTS",
         "from": 1.6,
         "fade": 2.0,
-        "x": 0.72,
-        "y": 0.76
+        "x": 0.5,
+        "y": 0.5,
+        "image": "intro/wordmark.png"
       },
       "pan": {
         "arc": {
           "centre": [
-            0.77031,
-            1.24222
+            0.75775,
+            1.18556
           ],
           "radius": [
-            0.5875,
-            1.04444
+            0.52313,
+            0.93
           ],
-          "from": -55,
-          "to": -42
+          "from": -57.6,
+          "to": -47.2
+        },
+        "shift": {
+          "from": [
+            -0.1031,
+            0
+          ],
+          "to": [
+            0,
+            0
+          ]
+        }
+      },
+      "dial": {
+        "image": "intro-ring-track.png",
+        "x": 250,
+        "y": 105,
+        "speed": -6.47,
+        "stop": {
+          "at": 2.25,
+          "ease": 0.8
+        },
+        "restart": {
+          "at": 4.11,
+          "ease": 0.8,
+          "speed": 6.470
+        },
+        "from": -3.99
+      },
+      "chevron": {
+        "x": 215,
+        "y": 330,
+        "bed": "intro-ring-chevron-bed.png",
+        "plate": "intro-ring-chevron-plate.png",
+        "image": "intro-ring-chevron.png",
+        "lamp": "intro-ring-chevron-lamp.png",
+        "outward": [
+          -0.8295,
+          -0.5585
+        ],
+        "open": {
+          "at": 2.3,
+          "up": 0.32,
+          "hold": 0.87,
+          "down": 0.27,
+          "dist": -10,
+          "inner": -10
+        },
+        "lights": {
+          "image": "intro-ring-chevron-lights.png",
+          "on": 2.5,
+          "off": 3.6,
+          "fade": 0.06
+        },
+        "light": {
+          "at": 2.5,
+          "off": 3.6,
+          "fade": 0.06
         }
       }
     },
@@ -42,21 +100,45 @@
       "kind": "shot",
       "name": "Ala'rak",
       "image": "session-001-intro-1.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.6,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 5.95,
       "in": "cut",
       "kind": "shot",
       "name": "Ala'rak",
-      "image": "session-001-intro-alarak-2.webp"
+      "image": "session-001-intro-alarak-2.webp",
+      "parallax": {
+        "anchor": [
+          0.3,
+          0.8
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 70
+      }
     },
     {
       "at": 7.1,
       "in": "cut",
       "kind": "shot",
       "name": "Ala'rak",
-      "image": "session-001-intro-alarak-3.webp"
+      "image": "session-001-intro-alarak-3.webp",
+      "parallax": {
+        "anchor": [
+          0.45,
+          0.9
+        ],
+        "grow": 0.045
+      }
     },
     {
       "at": 9.4,
@@ -64,21 +146,52 @@
       "kind": "shot",
       "name": "Kaeri",
       "image": "session-001-intro-2.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.72,
+          0.98
+        ],
+        "grow": 0.03,
+        "near": {
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "grow": 0.06
+        }
+      }
     },
     {
       "at": 10.5625,
       "in": "cut",
       "kind": "shot",
       "name": "Kaeri",
-      "image": "session-001-intro-kaeri-2.webp"
+      "image": "session-001-intro-kaeri-2.webp",
+      "parallax": {
+        "anchor": [
+          0.26,
+          0.83
+        ],
+        "grow": 0.03
+      }
     },
     {
       "at": 11.725,
       "in": "cut",
       "kind": "shot",
       "name": "Kaeri",
-      "image": "session-001-intro-kaeri-3.webp"
+      "image": "session-001-intro-kaeri-3.webp",
+      "parallax": {
+        "anchor": [
+          0.6,
+          1.0
+        ],
+        "grow": 0.03
+      },
+      "fog": {
+        "speed": 90
+      }
     },
     {
       "at": 14.05,
@@ -86,21 +199,42 @@
       "kind": "shot",
       "name": "Darven",
       "image": "session-001-intro-3.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.66,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 15.2125,
       "in": "cut",
       "kind": "shot",
       "name": "Darven",
-      "image": "session-001-intro-darven-2.webp"
+      "image": "session-001-intro-darven-2.webp",
+      "parallax": {
+        "anchor": [
+          0.2,
+          1.0
+        ],
+        "grow": 0.03
+      }
     },
     {
       "at": 16.375,
       "in": "cut",
       "kind": "shot",
       "name": "Darven",
-      "image": "session-001-intro-darven-3.webp"
+      "image": "session-001-intro-darven-3.webp",
+      "parallax": {
+        "anchor": [
+          0.35,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 18.7,
@@ -109,7 +243,14 @@
       "name": "Owen",
       "image": "session-001-2.webp",
       "flash": 0.25,
-      "label": "Dr. Owen Hale"
+      "label": "Dr. Owen Hale",
+      "parallax": {
+        "anchor": [
+          0.55,
+          1.0
+        ],
+        "grow": 0.03
+      }
     },
     {
       "at": 19.8625,
@@ -125,7 +266,10 @@
       "kind": "shot",
       "name": "Owen",
       "image": "session-001-intro-owen-3.webp",
-      "label": "Dr. Owen Hale"
+      "label": "Dr. Owen Hale",
+      "fog": {
+        "speed": 50
+      }
     },
     {
       "at": 23.35,
@@ -134,7 +278,15 @@
       "name": "Jane",
       "image": "session-001-intro-4.webp",
       "flash": 0.25,
-      "label": "Capt. Jane Fairfax"
+      "label": "Capt. Jane Fairfax",
+      "parallax": {
+        "anchor": [
+          0.55,
+          1.0
+        ],
+        "grow": 0.02,
+        "focus": true
+      }
     },
     {
       "at": 24.5125,
@@ -142,7 +294,14 @@
       "kind": "shot",
       "name": "Jane",
       "image": "session-001-intro-jane-2.webp",
-      "label": "Capt. Jane Fairfax"
+      "label": "Capt. Jane Fairfax",
+      "parallax": {
+        "anchor": [
+          0.45,
+          0.95
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 25.675,
@@ -150,100 +309,228 @@
       "kind": "shot",
       "name": "Jane",
       "image": "session-001-intro-jane-3.webp",
-      "label": "Capt. Jane Fairfax"
+      "label": "Capt. Jane Fairfax",
+      "parallax": {
+        "anchor": [
+          0.5,
+          0.8
+        ],
+        "grow": 0.025
+      },
+      "flicker": "lightning"
     },
     {
       "at": 27.95,
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-01.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 30.2375,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-02.webp"
+      "image": "intro-team-02.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025,
+        "focus": true
+      }
     },
     {
       "at": 32.525,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-a.webp"
+      "image": "intro-team-a.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 34.8125,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-03.webp"
+      "image": "intro-team-03.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 36.528125,
       "in": "cut",
       "kind": "shot",
       "image": "intro-unas.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.03
+      }
     },
     {
       "at": 37.1,
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-b.webp",
-      "flash": 0.25
+      "flash": 0.25,
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025,
+        "focus": true
+      }
     },
     {
       "at": 38.25625,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-c.webp"
+      "image": "intro-team-c.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 39.4125,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-d.webp"
+      "image": "intro-team-d.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 41.725,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-e.webp"
+      "image": "intro-team-e.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          0.6
+        ],
+        "grow": 0.008
+      }
     },
     {
       "at": 42.88125,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-f.webp"
+      "image": "intro-team-f.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 70
+      }
     },
     {
       "at": 44.0375,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-04.webp"
+      "image": "intro-team-04.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 80
+      }
     },
     {
       "at": 46.35,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-05.webp"
+      "image": "intro-team-05.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 60
+      }
     },
     {
       "at": 48.6625,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-g.webp"
+      "image": "intro-team-g.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "flicker": "lightning"
     },
     {
       "at": 50.975,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-06.webp"
+      "image": "intro-team-06.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 50
+      }
     },
     {
       "at": 52.13125,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-07.webp"
+      "image": "intro-team-07.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 53.2875,
@@ -255,25 +542,49 @@
       "at": 53.865625,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-08.webp"
+      "image": "intro-team-08.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      },
+      "fog": {
+        "speed": 90
+      }
     },
     {
       "at": 54.44375,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-09.webp"
+      "image": "intro-team-09.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 55.021875,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-10.webp"
+      "image": "intro-team-10.webp",
+      "parallax": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "grow": 0.025
+      }
     },
     {
       "at": 55.6,
       "in": "cut",
       "kind": "title",
-      "image": "intro-title.webp",
+      "image": "intro-title-gate.webp",
       "pan": {
         "from": [
           0.5,
@@ -286,11 +597,10 @@
       },
       "zoomFrom": 1.0,
       "zoomTo": 1.06,
-      "titleY": 0.86,
       "flash": 0.5,
       "titleAfter": 0,
       "titleFade": 0.05,
-      "titleSize": 76
+      "titleImage": "intro/title.png"
     }
   ],
   "titles": {

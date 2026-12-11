@@ -95,37 +95,6 @@ a:hover {
   fill: var(--chevron);
   filter: drop-shadow(0 0 4px rgba(255, 138, 42, 0.7));
 }
-.gate-hero .ticks {
-  transform-origin: 100px 100px;
-  animation: dial 90s linear infinite;
-}
-.gate-hero .horizon {
-  transform-origin: 100px 100px;
-  animation: ripple 7s ease-in-out infinite;
-}
-@keyframes dial {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes ripple {
-  0%,
-  100% {
-    opacity: 0.85;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.03);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gate-hero .ticks,
-  .gate-hero .horizon {
-    animation: none;
-  }
-}
-
 /* ── Shared bits ─────────────────────────────────────────────────────────── */
 .kicker,
 .log-meta,
@@ -186,7 +155,17 @@ a:hover {
   gap: 3rem;
 }
 .hero-gate {
-  filter: drop-shadow(0 0 40px rgba(79, 217, 227, 0.18));
+  filter: drop-shadow(0 0 40px rgba(255, 138, 42, 0.18));
+}
+.hero-logo {
+  display: block;
+  width: 340px;
+  height: auto;
+}
+.brand-logo {
+  display: block;
+  height: 28px;
+  width: auto;
 }
 .kicker {
   color: var(--chevron);
@@ -789,9 +768,8 @@ main.empty {
     padding-top: 2.5rem;
     gap: 1.5rem;
   }
-  .gate-hero {
-    width: 220px;
-    height: 220px;
+  .hero-logo {
+    width: 260px;
   }
   .lede {
     margin-left: auto;

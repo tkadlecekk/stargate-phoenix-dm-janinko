@@ -28,6 +28,16 @@
 //                       darkness; fadeIn = seconds out of darkness, pan = { from, bend, to } view
 //                       centre as [x, y] fractions of the picture along a gentle curve, or
 //                       pan = { arc: { centre, radius, from, to } } along a circle (see glide),
+//                       optionally plus pan.shift = { from, to } (a straight move added to it),
+//                       dial = { image, x, y, speed, stop, restart }: a turning layer (the gate's
+//                       symbol track); stop = { at, ease } brakes to a halt by `at` over `ease` s,
+//                       restart = { at, ease, speed } speeds up again to `speed` (degrees/s),
+//                       chevron = { x, y, bed, plate, image, lamp, outward, open, light }: layers in
+//                       one box at x, y: bed (under the chevron), plate (fixed), image (the lock, lifted along
+//                       outward [dx, dy] by open = { at, up, hold, down, dist } and dropped back),
+//                       lamp (on the plate, lit by light = { at, fade, off? }); open.inner = px the plate sinks
+//                       inwards meanwhile; lights = { image, on, off, fade }: the lock's own lamps,
+//                       riding with it, lit from `on` (to `off`, if given),
 //                       zoomFrom/zoomTo = zoom at start/end (1 = whole picture),
 //                       wordmark = { title, sub, from, fade, x, y, scale }: TV-style
 //                       "… presents" ident (emblem + STARGATE / PHOENIX + PRESENTS) centred at
@@ -253,7 +263,7 @@ const sides = new Map()
 for (const c of clips) if (c.kind === "shot" && c.name && !sides.has(c.name)) sides.set(c.name, sides.size % 2 === 0)
 
 // filter chain that turns a still picture into a moving camera shot
-function glide(c, frames) {
+function glide(c, frames, extra = null) {
   // camera glides over a picture drawn for this shot, along a gentle curve (quadratic Bézier:
   // from → towards bend → to; points are the view centre as fractions of the picture) while
   // zooming from zoomFrom to zoomTo. Rendered with ffmpeg's perspective filter, which samples
@@ -279,12 +289,29 @@ function glide(c, frames) {
     cx = `(${ax}+${rx}*sin(${a}))`
     cy = `(${ay}-${ry}*cos(${a}))`
   }
-  const L = `W*(${cx}-0.5/${z})`
-  const R = `W*(${cx}+0.5/${z})`
-  const T = `H*(${cy}-0.5/${z})`
-  const B = `H*(${cy}+0.5/${z})`
+  if (pan.shift) {
+    // plus a straight sideways/vertical move, from shift.from to shift.to (fractions of the picture)
+    const [sx0, sy0] = pan.shift.from ?? [0, 0]
+    const [sx1, sy1] = pan.shift.to ?? [0, 0]
+    cx = `(${cx}+(${sx0})+((${sx1})-(${sx0}))*${k})`
+    cy = `(${cy}+(${sy0})+((${sy1})-(${sy0}))*${k})`
+  }
+  let zz = z
+  if (extra) {
+    // a layer that also grows by `grow` over the shot about `anchor` (fractions of the picture):
+    // the same camera, with the zoom times m and the view centre moved so the anchor stays put
+    const [ax, ay] = extra.anchor
+    const m = `(1+${Number(extra.grow)}*${k})`
+    cx = `(${ax}-(${ax}-(${cx}))/${m})`
+    cy = `(${ay}-(${ay}-(${cy}))/${m})`
+    zz = `(${z}*${m})`
+  }
+  const L = `W*(${cx}-0.5/${zz})`
+  const R = `W*(${cx}+0.5/${zz})`
+  const T = `H*(${cy}-0.5/${zz})`
+  const B = `H*(${cy}+0.5/${zz})`
   return (
-    `scale=${W * 2}:${H * 2}:flags=lanczos,format=yuv444p,` +
+    `scale=${W * 2}:${H * 2}:flags=lanczos,format=${extra ? "yuva444p" : "yuv444p"},` +
     `perspective=x0='${L}':y0='${T}':x1='${R}':y1='${T}':x2='${L}':y2='${B}':x3='${R}':y3='${B}':interpolation=cubic:eval=frame,` +
     `scale=${W}:${H}:flags=lanczos,`
   )
@@ -305,6 +332,25 @@ function flashOver(inLbl, outLbl, c) {
 const inputs = []
 const chains = []
 const ringInputs = []
+const extraInputs = []
+// the dial's angle in degrees at time t: constant speed, optionally braking to a halt and later
+// speeding up again (see the header)
+function dialAngle(d) {
+  // from: the angle at the shot's start (so a slower dial can still halt where it did)
+  return `(${Number(d.from ?? 0)})+(${dialTravel(d)})`
+}
+function dialTravel(d) {
+  const v0 = Number(d.speed)
+  if (!d.stop) return `${v0}*t`
+  const t2 = Number(d.stop.at), D = Number(d.stop.ease), t1 = t2 - D
+  const S = v0 * (t1 + D / 2)
+  let rest = `${S}`
+  if (d.restart) {
+    const t4 = Number(d.restart.at), A = Number(d.restart.ease), v1 = Number(d.restart.speed)
+    rest = `if(lt(t,${t4}),${S},if(lt(t,${t4 + A}),${S}+${v1}*(t-${t4})*(t-${t4})/${2 * A},${S + (v1 * A) / 2}+${v1}*(t-${t4 + A})))`
+  }
+  return `if(lt(t,${t1}),${v0}*t,if(lt(t,${t2}),${v0 * t1}+${v0}*((t-${t1})-(t-${t1})*(t-${t1})/${2 * D}),${rest}))`
+}
 clips.forEach((c, i) => {
   const frames = c.frames
   const lbl = `c${i}`
@@ -315,13 +361,87 @@ clips.forEach((c, i) => {
       c.icon = {
         from: Number(c.wordmark.from ?? 1.8),
         fd: Number(c.wordmark.fade ?? 1.4),
-        png: wordmarkPng(c.wordmark, i),
+        // image: a ready full-frame transparent picture (any size of the frame's shape, e.g. the
+        // title set in HTML and matted - intro/wordmark.png), laid over the whole frame
+        png: c.wordmark.image
+          ? sharp(path.join(ROOT, c.wordmark.image)).resize(W, H).png().toFile(path.join(tmp, `wm${i}.png`)).then(() => path.join(tmp, `wm${i}.png`))
+          : wordmarkPng(c.wordmark, i),
         // centred on a point given as fractions of the frame (default: the dark inside of the ring)
         x: `W*${c.wordmark.x ?? 0.72}-w/2`,
         y: `H*${c.wordmark.y ?? 0.76}-h/2`,
       }
+    // dial: a picture of the gate's symbol track (a square RGBA layer centred on the ring centre)
+    // laid over the picture at x, y (pixels of the picture) and turning at `speed` degrees per
+    // second (negative = counter-clockwise), like a gate dialling; the camera moves over both
+    let src = `[${i}:v]`
+    const extra = (tag, image) => {
+      extraInputs.push({ tag: `${tag}${i}`, image, dur: c.dur })
+      return `[XIN:${tag}${i}]`
+    }
+    const ch = c.chevron
+    if (ch) {
+      chains.push(`${extra("bed", ch.bed)}format=rgba[bed${i}];${src}[bed${i}]overlay=x=${Number(ch.x)}:y=${Number(ch.y)}:format=auto[bedded${i}]`)
+      src = `[bedded${i}]`
+    }
+    if (c.dial) {
+      chains.push(
+        `${extra("dial", c.dial.image)}format=rgba,rotate=a='(${dialAngle(c.dial)})*PI/180':c=none:ow=iw:oh=ih[dial${i}];` +
+          `${src}[dial${i}]overlay=x=${Number(c.dial.x)}:y=${Number(c.dial.y)}:format=auto[base${i}]`,
+      )
+      src = `[base${i}]`
+    }
+    if (ch) {
+      // the chevron's travel, 0 (seated) .. 1 (open): heavy parts - each move gathers speed and
+      // eases to a stop (a quintic smootherstep, no jolt at either end), out on unlocking and back in
+      // on locking. The layers are laid at a fixed place and shifted inside their own frame by
+      // ffmpeg's perspective filter, which samples between pixels: overlay positions are whole
+      // pixels of the picture, which the camera blows up ~2.4x, so the parts jumped a pixel at a time
+      // (and the last step of a soft landing came late, as a second little jump)
+      const o = ch.open
+      const a = Number(o.at), b = a + Number(o.up), h = b + Number(o.hold), e = h + Number(o.down)
+      const T = `((in-1)/${FPS})` // the layer's frames count from 1, from the shot's start
+      const ss = (u) => `(${u}*${u}*${u}*(${u}*(6*${u}-15)+10))`
+      const uo = `((${T}-${a})/${o.up})`, uc = `((${T}-${h})/${o.down})`
+      const f = `if(lt(${T},${a}),0,if(lt(${T},${b}),${ss(uo)},if(lt(${T},${h}),1,if(lt(${T},${e}),1-${ss(uc)},0))))`
+      const [ux, uy] = ch.outward
+      // shift a layer by dist px along `outward`, scaled by the travel: the output's corners are
+      // taken from the source shifted back
+      const shift = (dist) => {
+        const dx = `(${ux * dist})*(${f})`, dy = `(${uy * dist})*(${f})`
+        return `,format=yuva444p,perspective=x0='-${dx}':y0='-${dy}':x1='W-${dx}':y1='-${dy}':x2='-${dx}':y2='H-${dy}':x3='W-${dx}':y3='H-${dy}':interpolation=cubic:eval=frame`
+      }
+      const mv = () => `x=${ch.x}:y=${ch.y}`
+      // the plate sinks inwards (open.inner px) while the lock lifts outwards (open.dist px)
+      let parts = ""
+      let cur = src
+      if (ch.plate) {
+        parts += `${extra("plate", ch.plate)}format=rgba${shift(-Number(o.inner ?? 0))}[plate${i}];${cur}[plate${i}]overlay=${mv()}:format=auto[plated${i}];`
+        cur = `[plated${i}]`
+      }
+      // the lamp, riding with the plate (optionally going out again at light.off)
+      const fl = (x) => `fade=t=in:st=${Number(x.on ?? x.at)}:d=${Number(x.fade)}:alpha=1${x.off != null ? `,fade=t=out:st=${Number(x.off)}:d=${Number(x.fade)}:alpha=1` : ""}`
+      parts += `${extra("lamp", ch.lamp)}format=rgba,${fl(ch.light)}${shift(-Number(o.inner ?? 0))}[lamp${i}];${cur}[lamp${i}]overlay=${mv()}:format=auto[lamped${i}];`
+      cur = `[lamped${i}]`
+      parts += `${extra("chev", ch.image)}format=rgba${shift(Number(o.dist))}[chev${i}];${cur}[chev${i}]overlay=${mv()}:format=auto[chevd${i}];`
+      cur = `[chevd${i}]`
+      if (ch.lights) {
+        // the lock's own lamps, riding with it, over the main lamp's glow on the bars
+        // images: one layer per lamp rank (outer first), each lit `stagger` s after the one before
+        const L = ch.lights
+        const imgs = L.images ?? [L.image]
+        imgs.forEach((img, k) => {
+          const on = Number(L.on) + k * Number(L.stagger ?? 0)
+          parts += `${extra(`lights${k}`, img)}format=rgba,${fl({ ...L, on })}${shift(Number(o.dist))}[lights${i}_${k}];` +
+            `${cur}[lights${i}_${k}]overlay=${mv()}:format=auto[lightsd${i}_${k}];`
+          cur = `[lightsd${i}_${k}]`
+        })
+      }
+      parts += `${cur}null[lit${i}]`
+      chains.push(parts)
+      src = `[lit${i}]`
+    }
     chains.push(
-      `[${i}:v]${glide(c, frames)}`+
+      `${src}${glide(c, frames)}`+
         `format=yuv420p,fade=t=in:st=0:d=${Math.min(fadeIn, c.dur).toFixed(2)},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.icon ? `${lbl}pre` : lbl}]`,
     )
   } else if (c.kind === "shot") {
@@ -348,14 +468,67 @@ clips.forEach((c, i) => {
           : "") +
         `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=66:fontcolor=white:${shade}:x=${ink(114)}:y=h-112`
     }
-    inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
-    chains.push(`[${i}:v]${glide(move, frames)}format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`)
+    // parallax = { anchor, grow }: the picture split by scripts/parallax-layers.mjs into its
+    // surroundings (<image>-plate.webp) and the subject (<image>-fg.png); the subject grows by
+    // `grow` about `anchor` over the shot on top of the camera move, so it stands out a little
+    // parallax.near = { anchor, grow }: a nearest plane (<image>-near.png) growing faster still
+    // parallax.focus = true: the surroundings go out of focus over the shot (a rack focus onto the
+    //   subject), crossfading the plate into <image>-plate-blur.webp
+    // flicker = "flicker" (or true) | "pulse" | "lightning": a light in the picture flickers,
+    //   pulses slowly, or flashes twice like lightning - the picture blends between
+    //   <image>-dim.webp and <image>-lit.webp (scripts/fx-layers.mjs light; for a parallax shot
+    //   made from the plate: <image>-plate-dim/-lit.webp)
+    // fog = { speed }: a band of mist (<image>-fog.png, fx-layers.mjs fog) drifting sideways at
+    //   `speed` px/s of the picture, behind the subject
+    const px = c.parallax
+    const stem = c.image.replace(/\.[^.]+$/, "")
+    const loopIn = (tag, image) => {
+      extraInputs.push({ tag: `${tag}${i}`, image, dur: c.dur })
+      return `[XIN:${tag}${i}]`
+    }
+    const lightStem = px ? `${stem}-plate` : stem
+    const first = c.flicker ? `${lightStem}-dim.webp` : px ? `${stem}-plate.webp` : c.image
+    inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, first))
+    let base = `[${i}:v]`
+    const pre = []
+    if (c.flicker) {
+      const a = (c.dur * 0.35).toFixed(3), b = (c.dur * 0.35 + 0.14).toFixed(3)
+      const f = {
+        pulse: `(0.5-0.5*cos(2*PI*T*0.85))`,
+        lightning: `clip(exp(-pow((T-${a})/0.035,2))+0.75*exp(-pow((T-${b})/0.03,2)),0,1)`,
+      }[c.flicker] ?? `clip(0.55+0.22*sin(T*19)+0.13*sin(T*37+1.3)+0.1*sin(T*61+2.1),0,1)`
+      pre.push(`${base}format=gbrp[${lbl}fa];${loopIn("lit", `${lightStem}-lit.webp`)}format=gbrp[${lbl}fb];[${lbl}fa][${lbl}fb]blend=all_expr='A+(B-A)*${f}'[${lbl}fl]`)
+      base = `[${lbl}fl]`
+    }
+    if (px?.focus) {
+      pre.push(`${base}format=gbrp[${lbl}ra];${loopIn("blur", `${stem}-plate-blur.webp`)}format=gbrp[${lbl}rb];[${lbl}ra][${lbl}rb]blend=all_expr='A+(B-A)*min(1,T/${c.dur})'[${lbl}rf]`)
+      base = `[${lbl}rf]`
+    }
+    if (c.fog) {
+      pre.push(`${loopIn("fog", `${stem}-fog.png`)}format=rgba[${lbl}fo];${base}[${lbl}fo]overlay=x='-t*${Number(c.fog.speed ?? 60)}':y=0:format=auto[${lbl}fgd]`)
+      base = `[${lbl}fgd]`
+    }
+    const tail = `format=yuv420p${draw},trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : lbl}]`
+    if (px) {
+      let g = `${pre.length ? pre.join(";") + ";" : ""}${base}${glide(move, frames)}format=yuv444p[${lbl}bg];` +
+        `${loopIn("fg", `${stem}-fg.png`)}format=rgba,${glide(move, frames, px)}format=yuva444p[${lbl}fg];` +
+        `[${lbl}bg][${lbl}fg]overlay=format=auto[${lbl}sub]`
+      let cur = `[${lbl}sub]`
+      if (px.near) {
+        g += `;${loopIn("near", `${stem}-near.png`)}format=rgba,${glide(move, frames, px.near)}format=yuva444p[${lbl}nr];${cur}[${lbl}nr]overlay=format=auto[${lbl}nd]`
+        cur = `[${lbl}nd]`
+      }
+      chains.push(`${g};${cur}${tail}`)
+    } else chains.push(`${pre.length ? pre.join(";") + ";" : ""}${base}${glide(move, frames)}${tail}`)
     if (c.flash) chains.push(flashOver(`${lbl}nf`, lbl, c))
   } else {
     // closing title: picture drawn for it with a slow push-in, and the title in the same bronze
     // capitals as the wordmark, fading in (plain dark background when there is no picture)
     const appear = (c.fadesIn ? FADE : 0) + Number(c.titleAfter ?? 0.4)
-    c.icon = { from: appear, fd: Number(c.titleFade ?? 1.0), png: titlePng(c.title ?? "STARGATE PHOENIX", i, Number(c.titleSize ?? 68)), x: "(W-w)/2", y: `H*${c.titleY ?? 0.72}-h/2` }
+    // titleImage: a ready full-frame transparent picture (like wordmark.image) instead of drawn text
+    c.icon = c.titleImage
+      ? { from: appear, fd: Number(c.titleFade ?? 1.0), png: sharp(path.join(ROOT, c.titleImage)).resize(W, H).png().toFile(path.join(tmp, `title${i}.png`)).then(() => path.join(tmp, `title${i}.png`)), x: "0", y: "0" }
+      : { from: appear, fd: Number(c.titleFade ?? 1.0), png: titlePng(c.title ?? "STARGATE PHOENIX", i, Number(c.titleSize ?? 68)), x: "(W-w)/2", y: `H*${c.titleY ?? 0.72}-h/2` }
     if (c.image) inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
     else inputs.push("-f", "lavfi", "-t", (c.dur + 2 / FPS).toFixed(3), "-i", `color=c=0x04070d:s=${W}x${H}:r=${FPS}`)
     chains.push(
@@ -379,6 +552,12 @@ for (const i of ringInputs) {
   const idx = inputs.filter((x) => x === "-i").length
   inputs.push("-loop", "1", "-t", clips[i].dur.toFixed(3), "-framerate", String(FPS), "-i", await clips[i].icon.png)
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[RING${i}]`, `[${idx}:v]`)
+}
+
+for (const x of extraInputs) {
+  const idx = inputs.filter((v) => v === "-i").length
+  inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (x.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, x.image))
+  for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[XIN:${x.tag}]`, `[${idx}:v]`)
 }
 
 // join on the absolute timeline: after each step the stream is exactly as long as the next `at`
@@ -468,7 +647,8 @@ execFileSync(
   [
     "-y", "-hide_banner", "-loglevel", "error",
     ...inputs,
-    "-filter_complex", chains.join(";"),
+    // the graph goes in a file: with every shot layered it is longer than a command line may be
+    "-filter_complex_script", (fs.writeFileSync(path.join(tmp, "graph.txt"), chains.join(";")), path.join(tmp, "graph.txt")),
     "-map", vmap,
     ...(audio ? ["-map", amap, "-c:a", "aac", "-b:a", "160k"] : ["-an"]),
     "-c:v", "libx264", "-preset", fast ? "ultrafast" : "slow", "-crf", fast ? "30" : "24",

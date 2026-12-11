@@ -25,6 +25,13 @@ const ASSET_V = Object.fromEntries(
 )
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+// campaign logo (phoenix in front of the gate) shown in the page headers
+const LOGO = path.join(ROOT, "intro", "logo.png")
+const LOGO_V = createHash("sha256").update(fs.readFileSync(LOGO)).digest("hex").slice(0, 10)
+const logo = (root, h, cls) => {
+  const w = Math.round((h * 745) / 400)
+  return `<img class="${cls}" src="${root}assets/logo.webp?v=${LOGO_V}" alt="" width="${w}" height="${h}" decoding="async">`
+}
 const SESSIONS = path.join(ROOT, "sessions")
 const ART = path.join(SESSIONS, "art")
 const DIST = path.join(ROOT, "dist")
@@ -146,7 +153,7 @@ function indexPage(sessions) {
 
   const body = `
 <header class="hero">
-  <div class="hero-gate">${gate({ size: 340, cls: "gate gate-hero" })}</div>
+  <div class="hero-gate">${logo(root, 183, "hero-logo")}</div>
   <div class="hero-text">
     <p class="kicker">${esc(SITE.kicker)}</p>
     <h1>${esc(SITE.title)}</h1>
@@ -174,7 +181,7 @@ function sessionPage(s, prev, next) {
       ? `<a class="pager-${dir}" href="../${x.slug}/"><span class="pager-label">${dir === "prev" ? "← Předchozí" : "Další →"}</span><span class="pager-title">LOG ${logNo(x.session)} · ${esc(x.title)}</span></a>`
       : `<span class="pager-${dir} pager-empty"></span>`
   const body = `
-<nav class="topbar"><a href="${root}" class="brand">${gate({ size: 28, cls: "gate gate-mini", horizon: false })}<span>${esc(SITE.title)}</span></a><a href="${root}" class="back">Všechny záznamy</a></nav>
+<nav class="topbar"><a href="${root}" class="brand">${logo(root, 28, "brand-logo")}<span>${esc(SITE.title)}</span></a><a href="${root}" class="back">Všechny záznamy</a></nav>
 <div class="session-body">
 <header class="session-hero">
   <div class="session-head">
@@ -271,6 +278,7 @@ export async function build({ drafts = false } = {}) {
   fs.copyFileSync(path.join(ROOT, "src", "style.css"), path.join(OUT, "assets", "style.css"))
   fs.copyFileSync(path.join(ROOT, "src", "carousel.js"), path.join(OUT, "assets", "carousel.js"))
   fs.writeFileSync(path.join(OUT, "assets", "icon.svg"), fs.readFileSync(path.join(ROOT, "design", "icon.svg")))
+  await sharp(LOGO).resize({ width: 680 }).webp({ quality: 88, alphaQuality: 100 }).toFile(path.join(OUT, "assets", "logo.webp"))
   fs.writeFileSync(path.join(OUT, ".nojekyll"), "")
 
   fs.writeFileSync(path.join(OUT, "index.html"), indexPage(sessions))
