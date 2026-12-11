@@ -14,7 +14,7 @@
 //                       (40 fps = 25 ms steps)
 //   fade                length of a cross-fade (seconds)
 //   end                 total length of the video (seconds)
-//   titles              { name: small title shown above that character's name, e.g. "Jaffa" }
+//   titles              { name: small title shown below that character's name, e.g. "Jaffa" }
 //   logo                { image, corner "tr"|"tl", height (share of the frame width), margin,
 //                         opacity }: campaign logo in a corner from the first shot to the title
 //   prefix              a finished clip played before the intro (e.g. intro/prefix.mp4); its
@@ -454,7 +454,7 @@ clips.forEach((c, i) => {
     let draw = ""
     if (c.name) {
       const left = sides.get(c.name)
-      // name tag, no panel: a small spaced orange title above the big name, a slanted orange
+      // name tag, no panel: the big name above a small spaced orange title, a slanted orange
       // slash beside them; a soft dark shadow keeps both readable on any picture. It is there
       // from the first frame of the shot (it lands with the hard cut to a new character).
       const name = txt(`n${i}.txt`, String(c.label ?? c.name).toUpperCase())
@@ -464,9 +464,9 @@ clips.forEach((c, i) => {
       draw =
         `,drawtext=fontfile='${bold}':text='/':fontsize=118:fontcolor=0xff8a2a:${shade}:x=${left ? 52 : "w-tw-52"}:y=h-152` +
         (title
-          ? `,drawtext=fontfile='${medium}':textfile='${txt(`t${i}.txt`, String(title).toUpperCase().split("").join("\u2009"))}':fontsize=24:fontcolor=0xff8a2a:${shade}:x=${ink(116)}:y=h-142`
+          ? `,drawtext=fontfile='${medium}':textfile='${txt(`t${i}.txt`, String(title).toUpperCase().split("").join("\u2009"))}':fontsize=24:fontcolor=0xff8a2a:${shade}:x=${ink(116)}:y=h-74`
           : "") +
-        `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=66:fontcolor=white:${shade}:x=${ink(114)}:y=h-112`
+        `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=66:fontcolor=white:${shade}:x=${ink(114)}:y=h-150`
     }
     // parallax = { anchor, grow }: the picture split by scripts/parallax-layers.mjs into its
     // surroundings (<image>-plate.webp) and the subject (<image>-fg.png); the subject grows by
