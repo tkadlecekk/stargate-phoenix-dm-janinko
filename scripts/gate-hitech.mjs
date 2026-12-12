@@ -103,26 +103,33 @@ const CHEVRON = (t, r) => {
 // ---- a bracket the original chevron is welded on (CHEV3='{...}'): drawn in the gate's metal, behind
 // the chevron, following its V with a margin, wings along the ring's edge (in units of the opening's
 // chevron, scaled with it about its lamp)
-const BR = process.env.CHEV3 ? { k: 1.1, m: 12, wings: 30, wingH: 34, slats: "h", bolts: 1, weld: 1, step: 0, ...JSON.parse(process.env.CHEV3) } : null
-const BRACKET = (t, r) => {
-  const rr = 1024 + (r - 1024) / BR.k, tt = Math.abs(t) / BR.k, RTb = 945, ROb = 1084 / 1 // its top on the ring's edge
-  const top = (1084 - 1024) / BR.k + 1024 - rr
-  const v = (0.9 * (rr - RTb) + BR.m - tt) / 1.345, bot = rr - (RTb - BR.m * 0.7)
+const BR = process.env.CHEV3 ? { k: 1.1, m: 12, wings: 30, slats: "h", bolts: 1, weld: 1, step: 0, cz: 9, notch: 0, align: "edge", wingH: 34, top: 1084, ...JSON.parse(process.env.CHEV3) } : null
+// how far inside the bracket a point is (real units; negative outside)
+const brD = (t, r) => {
+  const k = BR.k, rr = 1024 + (r - 1024) / k, tt = Math.abs(t) / k
+  const v = ((0.9 * (rr - 945) + BR.m - tt) / 1.345) * k, bot = (rr - (945 - BR.m * 0.7)) * k, top = BR.top - r
   let d = Math.min(v, bot, top), inWing = 0
-  if (BR.wings) { const w = Math.min(top, rr - (1084 - BR.wingH), 0.9 * (1084 - RTb) + BR.m + BR.wings - tt); if (w > d) { d = w; inWing = 1 } }
+  if (BR.wings) {
+    const rrTop = 1024 + (BR.top - 1024) / k, half = (0.9 * (rrTop - 945) + BR.m + BR.wings) * k
+    const w0 = BR.align === "tier" ? 1030 : BR.top - BR.wingH * k
+    const w = Math.min(top, r - w0, half - Math.abs(t))
+    if (w > d) { d = w; inWing = 1 }
+  }
+  return { d, inWing, rr, tt, side: tt - (0.9 * (rr - 945) + BR.m) }
+}
+const BRACKET = (t, r) => {
+  const { d, inWing, rr, tt, side } = brD(t, r)
   if (d <= 0) return null
   let h = 13 + 3 * ss(0, 3, d), m = d < 3 ? "rim" : "plate"
-  if (BR.step && inWing && rr < 1084 - BR.wingH / 2) h -= 2
-  // slats in the wings, beside the chevron
-  const side = tt - (0.9 * (rr - RTb) + BR.m)
+  if (BR.step && inWing && r < BR.top - 22) h -= 2
   if (BR.slats && inWing && side > 4 && d > 4) {
-    if (BR.slats === "h") { const f = (((rr - 1000) % 7) + 7) % 7; if (f < 3) { h -= 1.4 * ss(0, 0.8, Math.min(f, 3 - f)); m = "dark" } }
+    if (BR.slats === "h") { const f = (((r - 1000) % 7) + 7) % 7; if (f < 3) { h -= 1.4 * ss(0, 0.8, Math.min(f, 3 - f)); m = "dark" } }
     if (BR.slats === "v") { const f = ((tt % 8) + 8) % 8; if (f < 3.4) { h -= 1.6 * ss(0, 0.8, Math.min(f, 3.4 - f)); m = "dark" } }
   }
-  // weld bead where it meets the ring
-  if (BR.weld && d < 3.2) { h = 12 + 1.8 * Math.sin(Math.PI * d / 3.2) * (0.75 + 0.25 * Math.sin((rr + tt) * 1.7)); m = "rim" }
-  if (BR.bolts) for (const [bt, br] of [[0.9 * (1084 - RTb) + BR.m + BR.wings - 10, 1084 - BR.wingH / 2], [0.9 * (1084 - RTb) + BR.m + 8, 1084 - BR.wingH / 2], [0, RTb - BR.m * 0.2]]) {
-    const q = Math.hypot(tt - bt, rr - br); if (q < 4.5) { h += 2.5 * Math.sqrt(1 - (q / 4.5) ** 2); m = "rim" }
+  if (BR.weld && d < 3.2) { h = 12 + 1.8 * Math.sin((Math.PI * d) / 3.2) * (0.75 + 0.25 * Math.sin((rr + tt) * 1.7)); m = "rim" }
+  if (BR.bolts && inWing) {
+    const rrTop = 1024 + (BR.top - 1024) / BR.k, half = (0.9 * (rrTop - 945) + BR.m + BR.wings) * BR.k, rb = BR.align === "tier" ? 1055 : BR.top - (BR.wingH * BR.k) / 2
+    for (const bt of [half - 10, half - BR.wings * BR.k + 6]) { const q = Math.hypot(Math.abs(t) - bt, r - rb); if (q < 4.5) { h += 2.5 * Math.sqrt(1 - (q / 4.5) ** 2); m = "rim" } }
   }
   return { h, m }
 }
@@ -182,11 +189,13 @@ const OUTER = (r, th, arc) => {
   if (T.k === "light") { q.h = T.h - 2 * ss(T.r0 + 2, T.r0, r) * 0 ; q.em = T.em * Math.exp(-(((r - (T.r0 + T.r1) / 2) / ((T.r1 - T.r0) / 5)) ** 2)) }
   if (T.k === "blocks") {
     q.h = T.h - chamfer(1.5)
-    const ph = ((th % 40) + 40) % 40, cz = 9, len = (40 - 2 * cz) / T.n
+    const ph = ((th % 40) + 40) % 40, cz = BR ? BR.cz : 9, len = (40 - 2 * cz) / T.n
     for (let b = 0; b < T.n; b++) {
       const half = (len - T.gap) / 2 - T.taper * u, c = cz + len * (b + 0.5)
       const ed = Math.min(arc(half - Math.abs(ph - c)), (r - T.r0 - 2), (T.r1 - 2 - r))
-      if (ed > 0) { q.h = T.h + T.a * ss(0, 3, ed); q.m = T.m }
+      let e2 = ed
+      if (BR && BR.notch) { const phi = ((((th + 20) % 40) + 40) % 40) - 20; e2 = Math.min(ed, -brD(arc(phi), r).d - BR.notch) }
+      if (e2 > 0) { q.h = T.h + T.a * ss(0, 3, e2); q.m = T.m }
     }
   }
   if (T.k === "panels") {
