@@ -320,14 +320,16 @@ for (let j = 0; j < N; j++)
       const g = ST.stone
       // speckle and mottling instead of brushing
       brS = (0.82 + 0.3 * fbm(dx / 40 + 3, dy / 40 + 7)) * (1 + (g.grain ?? 0.15) * (hash2(Math.floor(dx * 1.7), Math.floor(dy * 1.7)) - 0.5) * 2)
+      // damage only from damageR0 out (default 958: the outer ring; the symbol track stays whole)
+      const dmg = r >= (g.damageR0 ?? 958) ? 1 : 0
       // cracks: thin ridges of a noise field
-      const cr = 1 - Math.abs(2 * fbm(dx / 70 + 11, dy / 70 + 5) - 1), cw = 0.035 * (g.crack ?? 0.5)
+      const cr = 1 - Math.abs(2 * fbm(dx / 70 + 11, dy / 70 + 5) - 1), cw = 0.035 * (g.crack ?? 0.5) * dmg
       if (cr > 1 - cw) { const t = (cr - (1 - cw)) / cw; h -= 2.2 * t; brS *= 1 - 0.45 * t }
       // pitting
       const pit = vn2(dx / 2.6 + 17, dy / 2.6 + 3)
-      if (pit > 1 - 0.18 * (g.pits ?? 0.5)) h -= 1.2 * (g.pits ?? 0.5)
+      if (dmg && pit > 1 - 0.18 * (g.pits ?? 0.5)) h -= 1.2 * (g.pits ?? 0.5)
       // chipped edges: raised parts lose bits where a coarse noise says so
-      if (h > 6) h -= (g.chips ?? 0.5) * 3 * ss(0.62, 0.8, fbm(dx / 11 + 1, dy / 11 + 9))
+      if (dmg && h > 6) h -= (g.chips ?? 0.5) * 3 * ss(0.62, 0.8, fbm(dx / 11 + 1, dy / 11 + 9))
     }
     alb = alb.map((v) => (v * brS) / br)
     H[p] = h; WEAR[p] = fbm(dx / 23 + 9, dy / 23 + 4)
