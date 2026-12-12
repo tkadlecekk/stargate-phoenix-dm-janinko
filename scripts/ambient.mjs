@@ -127,6 +127,24 @@ export async function ambientFrames(platePath, regions, frames, fps, cacheRoot) 
             const l = (s[0] + s[1] + s[2]) / 3
             const g = 1 + d.glint * hold * cl((l - 110) / 90) * (nG(X / 26 + t * 0.6, Y / 7 - t * 0.9) - 0.5) * 2
             s = s.map((v) => Math.min(255, v * g))
+          } else if (regions[ri].kind === "clouds" && regions[ri].style) {
+            // non-looping cloud motion: one sample per pixel, so the clouds stay sharp
+            const st = regions[ri].style, [ux0, uy0] = regions[ri].dir ?? [1, 0], ul = Math.hypot(ux0, uy0) || 1, ux = ux0 / ul, uy = uy0 / ul
+            const sp = regions[ri].speed ?? 14
+            let sx = X, sy = Y, g = 1
+            if (st === "drift" || st === "driftbillow") { sx -= ux * sp * t * hold; sy -= uy * sp * t * hold }
+            if (st === "billow") { sx -= vx[i] * t * hold * 1.4; sy -= vy[i] * t * hold * 1.4 }
+            if (st === "driftbillow") { sx -= vx[i] * t * hold * 0.6; sy -= vy[i] * t * hold * 0.6 }
+            if (st === "light") {
+              sx -= ux * 4 * t * hold
+              g = 1 + 0.22 * hold * (nG((X - ux * 40 * t) / 230, (Y - uy * 40 * t) / 150) - 0.5) * 2
+            }
+            if (st === "approach") {
+              // the sky grows slowly about a point on the horizon: clouds rolling towards the viewer
+              const [ax, ay] = regions[ri].anchor ?? [800, 500], k = 1 + 0.035 * t * hold
+              sx = ax + (X - ax) / k - ux * 5 * t * hold; sy = ay + (Y - ay) / k
+            }
+            s = [0, 1, 2].map((k) => Math.min(255, at(sx, sy, k) * g))
           } else {
             const T = d.period, p0 = (t / T + ph[i]) % 1, p1 = (p0 + 0.5) % 1
             const w0 = 1 - Math.abs(2 * p0 - 1)
