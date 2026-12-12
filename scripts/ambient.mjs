@@ -40,7 +40,7 @@ function noise2(seed) {
   }
 }
 
-async function regionMask(poly, key, plate) {
+async function regionMask(poly, key, plate, circles = []) {
   const pts = poly.map(([x, y]) => `${x},${y}`).join(" ")
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><polygon points="${pts}" fill="#fff"/></svg>`
   let m = await sharp(Buffer.from(svg)).extractChannel(0).raw().toBuffer()
@@ -59,19 +59,70 @@ async function regionMask(poly, key, plate) {
     m = Buffer.from(m)
     for (let i = 0; i < W * H; i++) m[i] = Math.round(m[i] * (1 - cl(fb[i] / 255 * 3)))
   }
+  if (circles.length) {
+    // never the gate: its ring and horizon stay exactly as they are
+    m = Buffer.from(m)
+    for (const [cx, cy, r] of circles)
+      for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(H, Math.ceil(cy + r)); y++)
+        for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(W, Math.ceil(cx + r)); x++)
+          if (Math.hypot(x - cx, y - cy) < r) m[y * W + x] = 0
+  }
   const soft = await sharp(m, { raw: { width: W, height: H, channels: 1 } }).blur(3).extractChannel(0).raw().toBuffer()
   // "hold": how freely a pixel may move - zero at the region's edge, full ~25 px inside it
   const hold = await sharp(m, { raw: { width: W, height: H, channels: 1 } }).blur(14).extractChannel(0).raw().toBuffer()
   return { soft, hold }
 }
 
-export async function ambientFrames(platePath, regions, frames, fps, cacheRoot) {
+// fill the pixels that are not `known` from the known ones round them (push-pull): the sky continued
+// behind a gate or a person, so moving clouds never drag those in
+function fillFrom(plate, known) {
+  const levels = []
+  let w = W, h = H
+  let sum = new Float32Array(w * h * 3), wt = new Float32Array(w * h)
+  for (let i = 0; i < w * h; i++) { const k = known[i]; wt[i] = k; for (let c = 0; c < 3; c++) sum[i * 3 + c] = plate[i * 3 + c] * k }
+  levels.push({ w, h, sum, wt })
+  while (w > 1 || h > 1) {
+    const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), ns = new Float32Array(nw * nh * 3), nwt = new Float32Array(nw * nh)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const j = Math.min(nh - 1, y >> 1) * nw + Math.min(nw - 1, x >> 1), i = y * w + x
+      nwt[j] += wt[i]; for (let c = 0; c < 3; c++) ns[j * 3 + c] += sum[i * 3 + c]
+    }
+    w = nw; h = nh; sum = ns; wt = nwt; levels.push({ w, h, sum, wt })
+  }
+  // from the coarsest level down: a pixel without enough known weight takes the coarser colour
+  let col = new Float32Array(3)
+  { const L = levels[levels.length - 1]; for (let c = 0; c < 3; c++) col[c] = L.wt[0] ? L.sum[c] / L.wt[0] : 128 }
+  let prev = { w: 1, h: 1, col }
+  for (let li = levels.length - 2; li >= 0; li--) {
+    const L = levels[li], c2 = new Float32Array(L.w * L.h * 3)
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+      const i = y * L.w + x, j = Math.min(prev.h - 1, y >> 1) * prev.w + Math.min(prev.w - 1, x >> 1)
+      const a = Math.min(1, L.wt[i])
+      for (let c = 0; c < 3; c++) { const own = L.wt[i] ? L.sum[i * 3 + c] / L.wt[i] : 0; c2[i * 3 + c] = own * a + prev.col[j * 3 + c] * (1 - a) }
+    }
+    prev = { w: L.w, h: L.h, col: c2 }
+  }
+  const out = Buffer.alloc(W * H * 3)
+  for (let i = 0; i < W * H * 3; i++) out[i] = Math.round(prev.col[i])
+  return out
+}
+
+export async function ambientFrames(platePath, regions, frames, fps, cacheRoot, opts = {}) {
+  const circles = opts.circles ?? []
   const st = fs.statSync(platePath)
-  const key = crypto.createHash("sha1").update(JSON.stringify([platePath, st.size, st.mtimeMs, regions, frames, fps, 3])).digest("hex").slice(0, 16)
+  const key = crypto.createHash("sha1").update(JSON.stringify([platePath, st.size, st.mtimeMs, regions, frames, fps, circles, opts.subject ?? null, 5])).digest("hex").slice(0, 16)
   const dir = path.join(cacheRoot, key)
   const plate = await sharp(platePath).resize(W, H).removeAlpha().raw().toBuffer()
   const masks = []
-  for (const r of regions) masks.push(await regionMask(r.poly, r.key, plate))
+  for (const r of regions) masks.push(await regionMask(r.poly, r.key, plate, circles))
+  // sharp cloud styles sample a sky continued behind the gate and the subject
+  const subj = opts.subject ? await sharp(opts.subject).resize(W, H).extractChannel(0).raw().toBuffer() : null
+  const skies = regions.map((r, ri) => {
+    if (r.kind !== "clouds" || !r.style) return null
+    const known = new Float32Array(W * H)
+    for (let i = 0; i < W * H; i++) known[i] = (masks[ri].soft[i] > 200 ? 1 : 0) * (subj ? (subj[i] < 60 ? 1 : 0) : 1)
+    return fillFrom(plate, known)
+  })
   // the union box of all regions
   let x0 = W, y0 = H, x1 = 0, y1 = 0
   for (const r of regions) for (const [x, y] of r.poly) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
@@ -139,12 +190,24 @@ export async function ambientFrames(platePath, regions, frames, fps, cacheRoot) 
               sx -= ux * 4 * t * hold
               g = 1 + 0.22 * hold * (nG((X - ux * 40 * t) / 230, (Y - uy * 40 * t) / 150) - 0.5) * 2
             }
+            if (st === "storm") {
+              // drift + billow + approach: the sky rolls towards the viewer while the wind carries it
+              const [ax, ay] = regions[ri].anchor ?? [800, 500], k = 1 + 0.03 * t * hold
+              sx = ax + (X - ax) / k - ux * sp * t * hold - vx[i] * t * hold * 0.6
+              sy = ay + (Y - ay) / k - uy * sp * t * hold - vy[i] * t * hold * 0.6
+            }
             if (st === "approach") {
               // the sky grows slowly about a point on the horizon: clouds rolling towards the viewer
               const [ax, ay] = regions[ri].anchor ?? [800, 500], k = 1 + 0.035 * t * hold
               sx = ax + (X - ax) / k - ux * 5 * t * hold; sy = ay + (Y - ay) / k
             }
-            s = [0, 1, 2].map((k) => Math.min(255, at(sx, sy, k) * g))
+            const sky = skies[ri]
+            const sam = (x, y, k) => {
+              x = Math.max(0, Math.min(W - 1.001, x)); y = Math.max(0, Math.min(H - 1.001, y))
+              const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, j = (yi * W + xi) * 3 + k
+              return sky[j] * (1 - fx) * (1 - fy) + sky[j + 3] * fx * (1 - fy) + sky[j + W * 3] * (1 - fx) * fy + sky[j + W * 3 + 3] * fx * fy
+            }
+            s = [0, 1, 2].map((k) => Math.min(255, sam(sx, sy, k) * g))
           } else {
             const T = d.period, p0 = (t / T + ph[i]) % 1, p1 = (p0 + 0.5) % 1
             const w0 = 1 - Math.abs(2 * p0 - 1)

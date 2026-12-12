@@ -344,7 +344,11 @@ const waterJobs = []
 // plate is itself animated)
 const ambientJobs = []
 const ambientIn = (c, i, plate) => {
-  ambientJobs.push({ i, job: ambientFrames(path.join(ART, plate), c.ambient, c.frames + 2, FPS, path.join(ROOT, "local", "cache", "ambient")) })
+  // the gate (if the shot has one) is never moved, and the sky is continued behind it and the subject
+  const circles = c.water ? [[c.water.x + c.water.cx, c.water.y + c.water.cy, (c.water.r * 1084) / 806 + 10]] : []
+  const subj = path.join(ART, c.image.replace(/\.[^.]+$/, "") + "-mask.png")
+  const opts = { circles, subject: c.parallax && fs.existsSync(subj) ? subj : undefined }
+  ambientJobs.push({ i, job: ambientFrames(path.join(ART, plate), c.ambient, c.frames + 2, FPS, path.join(ROOT, "local", "cache", "ambient"), opts) })
   return `[AIN:${i}]format=rgba[a${i}];`
 }
 const waterIn = (c, i, stem) => {
