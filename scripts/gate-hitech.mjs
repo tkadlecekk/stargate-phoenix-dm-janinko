@@ -158,7 +158,7 @@ const EDGE = (r0) => ({ k: "round", r0, r1: 1084, h0: 2, a: 7, m: "rim", half: 1
 Object.assign(STYLES, {
   sg1:      { ...AN, outer: [RIDGE, { k: "rib", r0: 970, r1: 1010, h: 3, a: 4, p: 0.7, w: 0.35, m: "dark" }, { k: "flat", r0: 1010, r1: 1022, h: 9, m: "rim" },
               { k: "blocks", r0: 1022, r1: 1078, h: 8, a: 5, n: 3, gap: 1.2, taper: 0.6, m: "plate", bolts: { r: [1036, 1064], p: 40 / 3, off: 20 / 3 } }, EDGE(1078)] },
-  sg1heavy: { ...AN, rim: tint(AN.rim, [0.95, 0.95, 0.95]), outer: [RIDGE, { k: "rib", r0: 970, r1: 1030, h: 2, a: 6, p: 1.1, w: 0.42, m: "dark" },
+  sg1heavy: { ...AN, ao: process.env.GAO ? +process.env.GAO : 0.32, rim: tint(AN.rim, [0.95, 0.95, 0.95]), outer: [RIDGE, { k: "rib", r0: 970, r1: 1030, h: 2, a: 9, p: process.env.RIBP ? +process.env.RIBP : 1.1, w: 0.42, m: "dark" },
               { k: "blocks", r0: 1030, r1: 1080, h: 8, a: 7, n: 2, gap: 1.6, taper: 1, m: "plate" }, EDGE(1080)] },
   sg1steps: { ...AN, outer: [RIDGE, { k: "flat", r0: 970, r1: 985, h: 9, m: "plate" }, { k: "rib", r0: 985, r1: 1015, h: 3, a: 4, p: 0.6, w: 0.3, m: "dark" },
               { k: "flat", r0: 1015, r1: 1028, h: 10, m: "rim" }, { k: "flat", r0: 1028, r1: 1050, h: 12, m: "plate" },
@@ -346,7 +346,7 @@ for (let j = 1; j < N - 1; j++)
     const nh = Math.max(0, nx * Hh[0] + ny * Hh[1] + nz * Hh[2])
     const spec = SPEC[p] * Math.pow(nh, SHIN[p])
     const sky = 0.5 + 0.5 * -ny // reflection of a brighter sky above
-    const ao = cl(1 - 0.16 * Math.max(0, BH[p] - H[p]), 0.35, 1)
+    const ao = cl(1 - (ST.ao ?? 0.16) * Math.max(0, BH[p] - H[p]), 0.25, 1)
     const o = p * 4
     for (let k = 0; k < 3; k++) {
       const v = ALB[p * 3 + k] * (0.32 * ao + 1.05 * diff) + spec * 0.85 + SPEC[p] * 0.08 * sky * ao

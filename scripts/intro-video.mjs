@@ -93,6 +93,14 @@ const outFile = valueOf("--out")
 
 // ── timeline ────────────────────────────────────────────────────────────────
 const tl = JSON.parse(fs.readFileSync(TIMELINE, "utf8"))
+// --until S: only the first S seconds, without the prefix clip (a short test, e.g. of the memory use)
+if (valueOf("--until")) {
+  const u = Number(valueOf("--until"))
+  tl.end = Math.min(Number(tl.end), u)
+  tl.shots = (tl.shots ?? []).filter((x) => Number(x.at) < u)
+  if (Array.isArray(tl.titles)) tl.titles = tl.titles.filter((x) => Number(x.at ?? x.start ?? 0) < u)
+  delete tl.prefix
+}
 const shots = tl.shots ?? []
 const FADE = Number(tl.fade ?? 0.4)
 const FPS = Number(tl.fps ?? 30)
@@ -348,12 +356,12 @@ const ambientIn = (c, i, plate) => {
   const circles = c.water ? [[c.water.x + c.water.cx, c.water.y + c.water.cy, (c.water.r * 1084) / 806 + 10]] : []
   const subj = path.join(ART, c.image.replace(/\.[^.]+$/, "") + "-mask.png")
   const opts = { circles, subject: c.parallax && fs.existsSync(subj) ? subj : undefined }
-  ambientJobs.push({ i, job: ambientFrames(path.join(ART, plate), c.ambient, c.frames + 2, FPS, path.join(ROOT, "local", "cache", "ambient"), opts) })
+  ambientJobs.push({ i, job: () => ambientFrames(path.join(ART, plate), c.ambient, c.frames + 2, FPS, path.join(ROOT, "local", "cache", "ambient"), opts) })
   return `[AIN:${i}]format=rgba[a${i}];`
 }
 const waterIn = (c, i, stem) => {
   const dir = path.join(tmp, `water${i}`)
-  waterJobs.push({ i, dir, job: waterFrames(path.join(ART, stem), c.water, c.frames + 2, FPS, dir) })
+  waterJobs.push({ i, dir, job: () => waterFrames(path.join(ART, stem), c.water, c.frames + 2, FPS, dir) })
   return `[WIN:${i}]format=rgba[w${i}];`
 }
 // the dial's angle in degrees at time t: constant speed, optionally braking to a halt and later
@@ -606,8 +614,9 @@ for (const i of ringInputs) {
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[RING${i}]`, `[${idx}:v]`)
 }
 
+// one shot at a time, so the frames of every shot are never in memory together
 for (const x of ambientJobs) {
-  const box = await x.job
+  const box = await x.job()
   const idx = inputs.filter((v) => v === "-i").length
   inputs.push("-framerate", String(FPS), "-i", path.join(box.dir, "%04d.png"))
   for (let k = 0; k < chains.length; k++)
@@ -615,7 +624,7 @@ for (const x of ambientJobs) {
 }
 
 for (const x of waterJobs) {
-  await x.job
+  await x.job()
   const idx = inputs.filter((v) => v === "-i").length
   inputs.push("-framerate", String(FPS), "-i", path.join(x.dir, "%04d.png"))
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[WIN:${x.i}]`, `[${idx}:v]`)
@@ -713,11 +722,14 @@ execFileSync(
   "ffmpeg",
   [
     "-y", "-hide_banner", "-loglevel", "error",
+    // few threads: every thread keeps its own frames of every layer (RENDER_THREADS, default 2)
+    "-filter_complex_threads", "1", "-filter_threads", "1",
     ...inputs,
     // the graph goes in a file: with every shot layered it is longer than a command line may be
     "-filter_complex_script", (fs.writeFileSync(path.join(tmp, "graph.txt"), chains.join(";")), path.join(tmp, "graph.txt")),
     "-map", vmap,
     ...(audio ? ["-map", amap, "-c:a", "aac", "-b:a", "160k"] : ["-an"]),
+    "-threads", process.env.RENDER_THREADS ?? "2",
     "-c:v", "libx264", "-preset", fast ? "ultrafast" : "slow", "-crf", fast ? "30" : "24",
     "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", total.toFixed(3),
     outFile,
