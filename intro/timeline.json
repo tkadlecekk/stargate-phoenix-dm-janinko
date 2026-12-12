@@ -100,6 +100,7 @@
       "kind": "shot",
       "name": "Ala'rak",
       "image": "session-001-intro-1.webp",
+      "ambient": [{"kind": "water", "poly": [[0, 480], [1050, 480], [1050, 900], [0, 900]]}],
       "flash": 0.25,
       "parallax": {
         "anchor": [
@@ -132,6 +133,7 @@
       "kind": "shot",
       "name": "Ala'rak",
       "image": "session-001-intro-alarak-3.webp",
+      "ambient": [{"kind": "clouds", "poly": [[0, 0], [950, 0], [950, 250], [600, 420], [0, 560]], "dir": [-1, 0]}, {"kind": "mist", "poly": [[0, 600], [1600, 620], [1600, 780], [0, 760]], "dir": [-1, 0], "speed": 7}],
       "water": {"x": 999, "y": 90, "cx": 248, "cy": 248, "r": 243, "opacity": 0.45},
       "parallax": {
         "anchor": [
@@ -185,6 +187,7 @@
       "kind": "shot",
       "name": "Kaeri",
       "image": "session-001-intro-kaeri-3.webp",
+      "ambient": [{"kind": "mist", "poly": [[0, 650], [1600, 650], [1600, 900], [0, 900]], "dir": [1, 0]}],
       "parallax": {
         "anchor": [
           0.6,
@@ -217,6 +220,7 @@
       "kind": "shot",
       "name": "Darven",
       "image": "session-001-intro-darven-2.webp",
+      "ambient": [{"kind": "mist", "poly": [[0, 0], [560, 0], [560, 700], [0, 700]], "dir": [-1, -0.2], "speed": 10}, {"kind": "mist", "poly": [[0, 650], [1600, 600], [1600, 900], [0, 900]], "dir": [1, 0]}],
       "water": {"x": 804, "y": 88, "cx": 241, "cy": 241, "r": 236, "opacity": 0.45},
       "parallax": {
         "anchor": [
@@ -282,6 +286,7 @@
       "kind": "shot",
       "name": "Jane",
       "image": "session-001-intro-4.webp",
+      "ambient": [{"kind": "water", "poly": [[0, 600], [700, 600], [700, 900], [0, 900]]}],
       "flash": 0.25,
       "label": "Capt. Jane Fairfax",
       "parallax": {
@@ -299,6 +304,7 @@
       "kind": "shot",
       "name": "Jane",
       "image": "session-001-intro-jane-2.webp",
+      "ambient": [{"kind": "clouds", "poly": [[0, 0], [380, 0], [380, 560], [0, 560]], "dir": [-1, 0]}, {"kind": "clouds", "poly": [[1200, 0], [1600, 0], [1600, 520], [1200, 520]], "dir": [-1, 0]}],
       "water": {"x": 467, "y": 111, "cx": 318, "cy": 318, "r": 314, "opacity": 0.45},
       "label": "Capt. Jane Fairfax",
       "parallax": {
@@ -315,7 +321,7 @@
       "kind": "shot",
       "name": "Jane",
       "image": "session-001-intro-jane-3.webp",
-      "rain": {"angle": 10, "density": 700, "opacity": 0.3},
+      "rain": {"angle": 10, "density": 500, "opacity": 0.2},
       "water": {"x": 190, "y": 70, "cx": 183, "cy": 183, "r": 178, "opacity": 0.45},
       "label": "Capt. Jane Fairfax",
       "parallax": {
@@ -373,7 +379,6 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-03.webp",
-      "rain": {"angle": 8, "density": 700, "opacity": 0.28},
       "parallax": {
         "anchor": [
           0.5,
@@ -471,6 +476,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-04.webp",
+      "ambient": [{"kind": "mist", "poly": [[0, 520], [330, 520], [330, 900], [0, 900]], "dir": [0, -1], "speed": 14}, {"kind": "mist", "poly": [[1430, 380], [1600, 380], [1600, 900], [1430, 900]], "dir": [0, -1], "speed": 14}],
       "water": {"x": 917, "y": 85, "cx": 233, "cy": 233, "r": 228, "opacity": 0.45},
       "parallax": {
         "anchor": [
@@ -488,6 +494,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-05.webp",
+      "ambient": [{"kind": "clouds", "poly": [[780, 0], [1600, 0], [1600, 260], [780, 260]], "dir": [1, 0]}, {"kind": "mist", "poly": [[780, 280], [1600, 280], [1600, 500], [780, 500]], "dir": [1, 0], "speed": 5}],
       "water": {"x": 103, "y": 109, "cx": 314, "cy": 314, "r": 309, "opacity": 0.45},
       "parallax": {
         "anchor": [
@@ -505,6 +512,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-g.webp",
+      "ambient": [{"kind": "clouds", "poly": [[880, 0], [1600, 0], [1600, 200], [880, 200]], "dir": [1, 0.1], "speed": 12}],
       "parallax": {
         "anchor": [
           0.5,
@@ -519,6 +527,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-06.webp",
+      "ambient": [{"kind": "mist", "poly": [[480, 350], [1450, 350], [1450, 620], [480, 620]], "dir": [1, 0], "speed": 6}],
       "parallax": {
         "anchor": [
           0.5,
@@ -554,7 +563,8 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-08.webp",
-      "rain": {"angle": -10, "density": 1000},
+      "ambient": [{"kind": "clouds", "poly": [[0, 0], [1600, 0], [1600, 300], [0, 300]], "dir": [-1, 0], "speed": 12}],
+      "rain": {"angle": -10, "density": 650, "opacity": 0.22},
       "parallax": {
         "anchor": [
           0.5,
@@ -571,7 +581,8 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-09.webp",
-      "rain": {"angle": 6, "density": 900},
+      "ambient": [{"kind": "water", "poly": [[0, 700], [1600, 700], [1600, 900], [0, 900]]}],
+      "rain": {"angle": 6, "density": 600, "opacity": 0.22},
       "water": {"x": 506, "y": 86, "cx": 256, "cy": 256, "r": 251, "opacity": 0.45},
       "parallax": {
         "anchor": [

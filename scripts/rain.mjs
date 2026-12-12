@@ -36,8 +36,8 @@ export async function rainTiles(rain, base) {
   const angle = Number(rain.angle ?? 12), density = Number(rain.density ?? 900), opacity = Number(rain.opacity ?? 0.35)
   const tint = rain.tint ?? [200, 215, 235]
   const a = (angle * Math.PI) / 180
-  const far = { angle, count: density, len: 26, width: 1, opacity: opacity * 0.6, tint, seed: 7 }
-  const near = { angle, count: Math.round(density * 0.35), len: 55, width: 1.6, opacity, tint, seed: 19 }
+  const far = { angle, count: density, len: 22, width: 0.6, opacity: opacity * 0.6, tint, seed: 7 }
+  const near = { angle, count: Math.round(density * 0.35), len: 42, width: 0.9, opacity, tint, seed: 19 }
   await sheet(`${base}-far.png`, far)
   await sheet(`${base}-near.png`, near)
   return [
