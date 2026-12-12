@@ -60,6 +60,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import sharp from "sharp"
+import { waterFrames } from "./gate-water.mjs"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ART = path.join(ROOT, "sessions", "art")
@@ -333,6 +334,14 @@ const inputs = []
 const chains = []
 const ringInputs = []
 const extraInputs = []
+// water = { x, y, cx, cy, r, opacity } (scripts/gate-water.mjs): the gate's event horizon moves like
+// a pool of water - a PNG sequence rendered here, laid over the picture under the subject
+const waterJobs = []
+const waterIn = (c, i, stem) => {
+  const dir = path.join(tmp, `water${i}`)
+  waterJobs.push({ i, dir, job: waterFrames(path.join(ART, stem), c.water, c.frames + 2, FPS, dir) })
+  return `[WIN:${i}]format=rgba[w${i}];`
+}
 // the dial's angle in degrees at time t: constant speed, optionally braking to a halt and later
 // speeding up again (see the header)
 function dialAngle(d) {
@@ -500,6 +509,10 @@ clips.forEach((c, i) => {
       pre.push(`${base}format=gbrp[${lbl}fa];${loopIn("lit", `${lightStem}-lit.webp`)}format=gbrp[${lbl}fb];[${lbl}fa][${lbl}fb]blend=all_expr='A+(B-A)*${f}'[${lbl}fl]`)
       base = `[${lbl}fl]`
     }
+    if (c.water) {
+      pre.push(`${waterIn(c, i, stem)}${base}[w${i}]overlay=x=${Number(c.water.x)}:y=${Number(c.water.y)}:format=auto[${lbl}wt]`)
+      base = `[${lbl}wt]`
+    }
     if (px?.focus) {
       pre.push(`${base}format=gbrp[${lbl}ra];${loopIn("blur", `${stem}-plate-blur.webp`)}format=gbrp[${lbl}rb];[${lbl}ra][${lbl}rb]blend=all_expr='A+(B-A)*min(1,T/${c.dur})'[${lbl}rf]`)
       base = `[${lbl}rf]`
@@ -531,8 +544,9 @@ clips.forEach((c, i) => {
       : { from: appear, fd: Number(c.titleFade ?? 1.0), png: titlePng(c.title ?? "STARGATE PHOENIX", i, Number(c.titleSize ?? 68)), x: "(W-w)/2", y: `H*${c.titleY ?? 0.72}-h/2` }
     if (c.image) inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
     else inputs.push("-f", "lavfi", "-t", (c.dur + 2 / FPS).toFixed(3), "-i", `color=c=0x04070d:s=${W}x${H}:r=${FPS}`)
+    const tw = c.water ? `${waterIn(c, i, c.image.replace(/\.[^.]+$/, ""))}[${i}:v][w${i}]overlay=x=${Number(c.water.x)}:y=${Number(c.water.y)}:format=auto[${lbl}wt];[${lbl}wt]` : `[${i}:v]`
     chains.push(
-      `[${i}:v]${c.image ? glide({ zoomFrom: 1.0, zoomTo: 1.08, ...c }, frames) : ""}format=yuv420p` +
+      `${tw}${c.image ? glide({ zoomFrom: 1.0, zoomTo: 1.08, ...c }, frames) : ""}format=yuv420p` +
         `,trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : `${lbl}pre`}]`,
     )
     if (c.flash) chains.push(flashOver(`${lbl}nf`, `${lbl}pre`, c))
@@ -552,6 +566,13 @@ for (const i of ringInputs) {
   const idx = inputs.filter((x) => x === "-i").length
   inputs.push("-loop", "1", "-t", clips[i].dur.toFixed(3), "-framerate", String(FPS), "-i", await clips[i].icon.png)
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[RING${i}]`, `[${idx}:v]`)
+}
+
+for (const x of waterJobs) {
+  await x.job
+  const idx = inputs.filter((v) => v === "-i").length
+  inputs.push("-framerate", String(FPS), "-i", path.join(x.dir, "%04d.png"))
+  for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[WIN:${x.i}]`, `[${idx}:v]`)
 }
 
 for (const x of extraInputs) {

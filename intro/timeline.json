@@ -132,6 +132,7 @@
       "kind": "shot",
       "name": "Ala'rak",
       "image": "session-001-intro-alarak-3.webp",
+      "water": {"x": 999, "y": 90, "cx": 248, "cy": 248, "r": 243, "opacity": 0.45},
       "parallax": {
         "anchor": [
           0.45,
@@ -214,6 +215,7 @@
       "kind": "shot",
       "name": "Darven",
       "image": "session-001-intro-darven-2.webp",
+      "water": {"x": 804, "y": 88, "cx": 241, "cy": 241, "r": 236, "opacity": 0.45},
       "parallax": {
         "anchor": [
           0.2,
@@ -294,6 +296,7 @@
       "kind": "shot",
       "name": "Jane",
       "image": "session-001-intro-jane-2.webp",
+      "water": {"x": 467, "y": 111, "cx": 318, "cy": 318, "r": 314, "opacity": 0.45},
       "label": "Capt. Jane Fairfax",
       "parallax": {
         "anchor": [
@@ -309,6 +312,7 @@
       "kind": "shot",
       "name": "Jane",
       "image": "session-001-intro-jane-3.webp",
+      "water": {"x": 190, "y": 70, "cx": 183, "cy": 183, "r": 178, "opacity": 0.45},
       "label": "Capt. Jane Fairfax",
       "parallax": {
         "anchor": [
@@ -462,6 +466,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-04.webp",
+      "water": {"x": 917, "y": 85, "cx": 233, "cy": 233, "r": 228, "opacity": 0.45},
       "parallax": {
         "anchor": [
           0.5,
@@ -478,6 +483,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-05.webp",
+      "water": {"x": 103, "y": 109, "cx": 314, "cy": 314, "r": 309, "opacity": 0.45},
       "parallax": {
         "anchor": [
           0.5,
@@ -559,6 +565,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-09.webp",
+      "water": {"x": 506, "y": 86, "cx": 256, "cy": 256, "r": 251, "opacity": 0.45},
       "parallax": {
         "anchor": [
           0.5,
@@ -572,6 +579,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-10.webp",
+      "water": {"x": 500, "y": 107, "cx": 308, "cy": 308, "r": 303, "opacity": 0.45},
       "parallax": {
         "anchor": [
           0.5,
@@ -585,6 +593,7 @@
       "in": "cut",
       "kind": "title",
       "image": "intro-title-gate.webp",
+      "water": {"x": 622, "y": 107, "cx": 180, "cy": 180, "r": 175, "opacity": 0.45},
       "pan": {
         "from": [
           0.5,
