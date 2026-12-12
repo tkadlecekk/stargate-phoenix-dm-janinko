@@ -58,11 +58,51 @@ for (let r = 850; r < 1100; r++) {
   if (srcL(LAMP, r, 0) > 0.5) { lampR += r; lampN++ }
 }
 lampR /= lampN || 1
+if (process.env.CHW_DUMP) { const rows = []; for (let r = 900; r < 1100; r += 10) rows.push(r + ":" + CHW[r].toFixed(0)); let lr = []; for (let r = 900; r < 1100; r += 10) { let w = 0; for (let ph = 0; ph < 12; ph += 0.05) if (srcL(LAMP, r, -ph) > 0.5) w = (ph * Math.PI * r) / 180; lr.push(r + ":" + w.toFixed(0)) } console.log("CHW", rows.join(" ")); console.log("LAMP", lr.join(" "), "lampR", lampR.toFixed(0)); process.exit(0) }
 // how the chevron is fitted into this gate (CHEV='{...}')
 const CH = { match: 0, shadow: 0, mount: 0, glow: 0, lights: 1, lamp: [1, 1, 1], bright: 1, contrast: 1, warm: [1, 1, 1], scale: 1, ...JSON.parse(process.env.CHEV ?? "{}") }
+// ---- the chevron drawn like the gate (CHEV2='{...}'): the same metal and light, 10 % bigger than
+// the opening's (tip 945, top 1086, arms opening 0.9 units per unit of radius, about its lamp)
+const CV = process.env.CHEV2 ? { k: 1.1, wings: 0, wingH: 30, arm: 38, bev: 4, step: 0, slats: 0, slatGlow: 0.5, ridge: 0, bolts: 1, lamp: [1, 0.55, 0.12], facets: 1, housing: 0, notch: 0, accent: 0, round: 0, ...JSON.parse(process.env.CHEV2) } : null
+const RT = 945, RO = 1086, SL = 0.9, NL = Math.hypot(1, SL), LC = 1024
+const CHEVRON = (t, r) => {
+  const rr = LC + (r - LC) / CV.k, tt = Math.abs(t) / CV.k
+  const outerV = (SL * (rr - RT) - tt) / NL, top = RO - rr
+  let dv = Math.min(outerV, top), wing = -1
+  if (CV.wings) wing = Math.min(top, rr - (RO - CV.wingH), SL * (RO - RT) + CV.wings - tt)
+  const d = Math.max(dv, wing)
+  if (d <= 0) return CV.housing && Math.min((SL * (rr - RT) + 16 - tt) / NL, rr - RT - 10) > 0 ? { housing: 1 } : null
+  const bevel = CV.round ? Math.sin((Math.PI / 2) * cl(d / CV.bev)) : ss(0, CV.bev, d)
+  let h = 13 + 6 * bevel, m = d < CV.bev ? "rim" : "plate", ec = null
+  // the window for the lamp: an inner triangle
+  const win = Math.min((SL * (rr - RT) - tt) / NL - CV.arm, RO - 16 - rr)
+  if (CV.step && win > -10 && win <= 0) { h -= 2.5 * ss(-10, -8, win); m = "plate" }
+  if (CV.ridge) { const mid = Math.abs((SL * (rr - RT) - tt) / NL - CV.arm / 2); if (mid < 2.2 && win < 0 && rr < RO - 16) h -= 1.6 * ss(2.2, 0.8, mid) }
+  if (CV.notch) { const nd = Math.hypot(tt, RO - rr); if (nd < 14) h -= 4 * ss(14, 10, nd) }
+  if (CV.slats && win < -4 && dv > CV.bev + 2) {
+    // lit slats across the arms near the top
+    const f = (((rr - (RO - 80)) % 10) + 10) % 10
+    if (rr > RO - 80 && rr < RO - 18 && f < 4.2) { h -= 1.6; m = "dark"; if (CV.slats > 1) ec = CV.lamp.map((v) => v * CV.slatGlow * ss(0, 1.2, Math.min(f, 4.2 - f))) }
+  }
+  if (CV.accent && Math.abs(d - CV.bev - 3) < 1.4 && win < -3) m = "accent"
+  if (win > 0) {
+    // recessed lamp glass with a lip; facets from its centre to its corners
+    h = 8 - 3 * ss(0, 3, win); m = "dark"
+    const cy = RO - 16 - (RO - 16 - (RT + CV.arm * NL / SL)) / 3, ddx = tt, ddy = rr - cy
+    let fac = 1
+    if (CV.facets) { const a1 = Math.abs(Math.atan2(ddx, -ddy)), f2 = Math.abs(Math.atan2(ddx, ddy) - 0.95); fac = 0.82 + 0.18 * ss(0, 6, Math.min(Math.abs(ddx), Math.abs(f2 * Math.hypot(ddx, ddy)))) }
+    const core = Math.exp(-((Math.hypot(ddx, ddy * 1.2) / 34) ** 2)), deep = CV.lamp.map((v, k) => v * [0.78, 0.2, 0.05][k])
+    const hot = [1, 0.72, 0.32], g = Math.pow(core, 1.1)
+    ec = deep.map((v, k) => fac * (0.35 + 0.65 * ss(0, 5, win)) * (v * (1 - g) + (hot[k] * 0.6 + CV.lamp[k] * 0.4) * g))
+  }
+  if (CV.bolts) for (const [bt, br] of [[0, RT + 18], ...(CV.wings ? [[SL * (RO - RT) + CV.wings - 12, RO - CV.wingH / 2]] : [[SL * (RO - 12 - RT) - 14, RO - 12]])]) {
+    const q = Math.hypot(tt - bt, rr - br); if (q < 4.5) { h += 2.5 * Math.sqrt(1 - (q / 4.5) ** 2); m = "rim" }
+  }
+  return { h, m, ec, cover: cl(d * S * CV.k + 0.5) }
+}
 // ---- the surface: height h (units), albedo, specular, emission, per pixel
 const NP = N * N
-const H = new Float32Array(NP), ALB = new Float32Array(NP * 3), SPEC = new Float32Array(NP), SHIN = new Float32Array(NP), EMI = new Float32Array(NP), ALPHA = new Float32Array(NP)
+const H = new Float32Array(NP), ALB = new Float32Array(NP * 3), SPEC = new Float32Array(NP), SHIN = new Float32Array(NP), EMI = new Float32Array(NP), ALPHA = new Float32Array(NP), EMC = new Float32Array(NP * 3)
 // ---- styles: the same geometry, as the work of an old civilisation (GATE_STYLE=<name>)
 const STYLES = {
   bronze:   { rim: [0.5, 0.36, 0.2], plate: [0.36, 0.26, 0.15], track: [0.17, 0.13, 0.09], dark: [0.22, 0.16, 0.1], orn: "meander", inlay: null, patina: [0.22, 0.46, 0.4], pat: 0.75, wear: 1, spec: 0.8 },
@@ -162,7 +202,7 @@ for (let j = 0; j < N; j++)
     const p = j * N + i
     const a = cl(Math.min(r - R_IN, R_OUT - r) * S + 0.5)
     ALPHA[p] = a
-    if (r < R_IN - 3 || r > R_OUT + 3) continue
+    if (r < R_IN - 3 || r > R_OUT + (CV ? 12 : 3)) continue
     const th = (Math.atan2(dx, -dy) * 180) / Math.PI, arc = (deg) => (deg * Math.PI * r) / 180
     let h = 0, alb = PLATE, sp = 0.35, sh = 40, em = 0
     if (r < 826) { // polished inner lip, rounded
@@ -216,6 +256,17 @@ for (let j = 0; j < N; j++)
     } else { // polished outer rim, rounded down to the edge
       h = 11 - 9 * ss(1070, R_OUT, r) ** 1.5; alb = STEEL; sp = 0.9; sh = 90
     }
+    let ecol = null
+    if (CV && r > 900) {
+      const phi = ((((th + 20) % 40) + 40) % 40) - 20, q = CHEVRON((phi * Math.PI * r) / 180, r)
+      if (q && q.housing) { h += 4; alb = PLATE }
+      else if (q) {
+        h = q.h; ecol = q.ec; em = 0
+        alb = q.m === "rim" ? STEEL : q.m === "dark" ? DARK : q.m === "accent" ? [0.42, 0.3, 0.18] : PLATE
+        sp = q.m === "rim" ? 0.85 : q.m === "dark" ? 0.35 : 0.5; sh = q.m === "rim" ? 75 : 45
+        ALPHA[p] = Math.max(ALPHA[p], q.cover)
+      }
+    }
     // circular brushing everywhere (varies across the radius only)
     const br0 = 0.94 + 0.08 * vnoise(r * 2.3) + 0.04 * vnoise(r * 9.1 + th * 0.02)
     // wear: large soft patches and fine grain, so it is metal that has been used, not a drawing
@@ -227,6 +278,7 @@ for (let j = 0; j < N; j++)
     if (ST.crystal) { const c = Math.abs(Math.sin((dx * 0.8 + dy * 0.3) * 0.9 + 3 * fbm(dx / 9, dy / 9))) ; alb = alb.map((v) => v * (0.9 + 0.12 * (c > 0.9 ? 1 : 0))) }
     ALB[p * 3] = alb[0] * br; ALB[p * 3 + 1] = alb[1] * br; ALB[p * 3 + 2] = alb[2] * br
     SPEC[p] = ST.spec * sp * (0.7 + 0.35 * vnoise(r * 4.7)) * (0.75 + 0.5 * wear) * scr; SHIN[p] = sh; EMI[p] = em
+    if (ecol) { EMC[p * 3] = ecol[0]; EMC[p * 3 + 1] = ecol[1]; EMC[p * 3 + 2] = ecol[2] }
   }
 
 // ---- cavities darker (ambient occlusion from the height field)
@@ -265,6 +317,7 @@ for (let j = 1; j < N - 1; j++)
       out[o + k] = Math.round(cl(pv) * 255)
     }
     // the inlay's warm glow, the chevrons' colour
+    if (EMC[p * 3] || EMC[p * 3 + 1]) for (let k = 0; k < 3; k++) out[o + k] = Math.min(255, out[o + k] * 0.35 + EMC[p * 3 + k] * 255)
     const e = EMI[p]
     if (e > 0) for (let k = 0; k < 3; k++) out[o + k] = Math.min(255, out[o + k] + e * 255 * ECOL[k])
     out[o + 3] = Math.round(ALPHA[p] * 255)
@@ -300,7 +353,7 @@ for (let j = 0; j < N; j++)
 for (let j = 0; j < N; j++)
   for (let i = 0; i < N; i++) {
     const dx = (i + 0.5 - N / 2) / S, dy = (j + 0.5 - N / 2) / S, r = Math.hypot(dx, dy)
-    if (r < 870 || r > R_OUT + 8) continue
+    if (CV || r < 870 || r > R_OUT + 8) continue
     const th = (Math.atan2(dx, -dy) * 180) / Math.PI
     const phi = ((((th + 20) % 40) + 40) % 40) - 20
     if (Math.abs(phi) > 13) continue
