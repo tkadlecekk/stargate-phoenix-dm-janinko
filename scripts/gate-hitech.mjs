@@ -16,7 +16,7 @@ const A = ROOT + "sessions/art/"
 const [GLYPHS, OUT, SIZE = "2200"] = process.argv.slice(2)
 const CX = 1212.4, CY = 1067, C = -56.05
 const R_IN = 806, R_OUT = 1084
-const N = Number(SIZE), S = N / (2 * (R_OUT + 8)) // px per unit
+const N = Number(SIZE), S = N / (2 * (R_OUT + 6)) // px per unit (the same scale as full-gate.mjs: comp.cjs, canon.cjs, end-gate.mjs read it so)
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ss = (e0, e1, v) => { const t = cl((v - e0) / (e1 - e0)); return t * t * (3 - 2 * t) }
 const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
