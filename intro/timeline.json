@@ -494,6 +494,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-05.webp",
+      "rain": {"angle": 6, "density": 600, "opacity": 0.22},
       "ambient": [{"kind": "clouds", "poly": [[780, 0], [1600, 0], [1600, 260], [780, 260]], "dir": [1, 0]}, {"kind": "mist", "poly": [[780, 280], [1600, 280], [1600, 500], [780, 500]], "dir": [1, 0], "speed": 5}],
       "water": {"x": 103, "y": 109, "cx": 314, "cy": 314, "r": 309, "opacity": 0.45},
       "parallax": {
@@ -512,6 +513,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-g.webp",
+      "rain": {"angle": 6, "density": 600, "opacity": 0.22},
       "ambient": [{"kind": "clouds", "poly": [[880, 0], [1600, 0], [1600, 200], [880, 200]], "dir": [1, 0.1], "speed": 12}],
       "parallax": {
         "anchor": [
@@ -527,6 +529,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-06.webp",
+      "rain": {"angle": 4, "density": 600, "opacity": 0.22},
       "ambient": [{"kind": "mist", "poly": [[480, 350], [1450, 350], [1450, 620], [480, 620]], "dir": [1, 0], "speed": 6}],
       "parallax": {
         "anchor": [
@@ -544,6 +547,7 @@
       "in": "cut",
       "kind": "shot",
       "image": "intro-team-07.webp",
+      "rain": {"angle": 4, "density": 600, "opacity": 0.22},
       "parallax": {
         "anchor": [
           0.5,
