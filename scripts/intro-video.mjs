@@ -62,6 +62,7 @@ import { fileURLToPath } from "node:url"
 import sharp from "sharp"
 import { waterFrames } from "./gate-water.mjs"
 import { ambientFrames } from "./ambient.mjs"
+import { rainTiles } from "./rain.mjs"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ART = path.join(ROOT, "sessions", "art")
@@ -369,6 +370,10 @@ function dialTravel(d) {
   }
   return `if(lt(t,${t1}),${v0}*t,if(lt(t,${t2}),${v0 * t1}+${v0}*((t-${t1})-(t-${t1})*(t-${t1})/${2 * D}),${rest}))`
 }
+// rain = { angle?, density?, opacity?, tint? } (scripts/rain.mjs): sheets of streaks scrolled over
+// the finished picture of a shot, in front of everything
+for (const [i, c] of clips.entries()) if (c.rain) c.rainSheets = await rainTiles(c.rain, path.join(tmp, `rain${i}`))
+
 clips.forEach((c, i) => {
   const frames = c.frames
   const lbl = `c${i}`
@@ -544,6 +549,12 @@ clips.forEach((c, i) => {
         g += `;${loopIn("near", `${stem}-near.png`)}format=rgba,${glide(move, frames, px.near)}format=yuva444p[${lbl}nr];${cur}[${lbl}nr]overlay=format=auto[${lbl}nd]`
         cur = `[${lbl}nd]`
       }
+      for (const [k, sh] of (c.rainSheets ?? []).entries()) {
+        const vx = (sh.vx * W) / 1600, vy = (sh.vy * H) / 900
+        g += `;${loopIn(`rain${k}_`, path.relative(ART, sh.file))}format=rgba,scale=${2 * W}:${2 * H}[${lbl}rn${k}];` +
+          `${cur}[${lbl}rn${k}]overlay=x='-${W}+mod(t*${vx.toFixed(2)}+${W * 1000},${W})':y='-${H}+mod(t*${vy.toFixed(2)},${H})':format=auto[${lbl}rd${k}]`
+        cur = `[${lbl}rd${k}]`
+      }
       chains.push(`${g};${cur}${tail}`)
     } else chains.push(`${pre.length ? pre.join(";") + ";" : ""}${base}${glide(move, frames)}${tail}`)
     if (c.flash) chains.push(flashOver(`${lbl}nf`, lbl, c))
@@ -557,7 +568,17 @@ clips.forEach((c, i) => {
       : { from: appear, fd: Number(c.titleFade ?? 1.0), png: titlePng(c.title ?? "STARGATE PHOENIX", i, Number(c.titleSize ?? 68)), x: "(W-w)/2", y: `H*${c.titleY ?? 0.72}-h/2` }
     if (c.image) inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
     else inputs.push("-f", "lavfi", "-t", (c.dur + 2 / FPS).toFixed(3), "-i", `color=c=0x04070d:s=${W}x${H}:r=${FPS}`)
-    const tw = c.water ? `${waterIn(c, i, c.image.replace(/\.[^.]+$/, ""))}[${i}:v][w${i}]overlay=x=${Number(c.water.x)}:y=${Number(c.water.y)}:format=auto[${lbl}wt];[${lbl}wt]` : `[${i}:v]`
+    // the closing picture's own motion: its surroundings (ambient), then the gate's water
+    let tw = "", tb = `[${i}:v]`
+    if (c.ambient) {
+      tw += `${ambientIn(c, i, c.image)}${tb}[a${i}]overlay=x=AX${i}X:y=AY${i}Y:format=auto[${lbl}am];`
+      tb = `[${lbl}am]`
+    }
+    if (c.water) {
+      tw += `${waterIn(c, i, c.image.replace(/\.[^.]+$/, ""))}${tb}[w${i}]overlay=x=${Number(c.water.x)}:y=${Number(c.water.y)}:format=auto[${lbl}wt];`
+      tb = `[${lbl}wt]`
+    }
+    tw += tb
     chains.push(
       `${tw}${c.image ? glide({ zoomFrom: 1.0, zoomTo: 1.08, ...c }, frames) : ""}format=yuv420p` +
         `,trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : `${lbl}pre`}]`,

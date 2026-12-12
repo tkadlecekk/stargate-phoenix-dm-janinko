@@ -9,7 +9,9 @@
 //            "water" (reflections wobble sideways with the ripples and the bright ones glint)
 //     poly   [[x, y], ...] the region, in the 1600 x 900 picture; edges are feathered and the
 //            motion fades out towards them, so nothing is dragged in from outside
+//            "rays" (light streaming outwards from `center` [x, y], pulses running along it)
 //     key    "bright": only the light parts inside the region (a waterfall's streams)
+//            "notfire": not the fire-coloured parts (a phoenix in front of the light)
 //     dir    [dx, dy] the flow's direction (clouds, mist, fall); speed px/s of the picture
 // Frames are cached in local/cache/ambient/ (keyed by the plate, the regions and the frame count).
 import sharp from "sharp"
@@ -23,6 +25,7 @@ const DEF = {
   mist: { speed: 12, period: 2.6, swirl: 1.2, scale: 90 },
   fall: { speed: 70, period: 0.7, swirl: 0.15, scale: 40 },
   water: { amp: 2.2, glint: 0.28 },
+  rays: { speed: 22, period: 2.4, swirl: 0.05, scale: 120, pulse: 0.22 },
 }
 const cl = (v) => Math.max(0, Math.min(1, v))
 
@@ -44,6 +47,17 @@ async function regionMask(poly, key, plate) {
   if (key === "bright") {
     m = Buffer.from(m)
     for (let i = 0; i < W * H; i++) { const l = (plate[i * 3] + plate[i * 3 + 1] + plate[i * 3 + 2]) / 3; m[i] = Math.round(m[i] * cl((l - 120) / 50)) }
+  }
+  if (key === "notfire") {
+    const f = Buffer.alloc(W * H)
+    for (let i = 0; i < W * H; i++) {
+      const R = plate[i * 3], G = plate[i * 3 + 1], B = plate[i * 3 + 2]
+      f[i] = Math.round(255 * Math.max(cl(((R - B) / (R + 1) - 0.45) / 0.2) * cl((R - 60) / 60), cl((R - B + 10) / 20) * cl((R - 170) / 40)))
+    }
+    // grown a little, so the fire's glowing edge stays put too
+    const fb = await sharp(f, { raw: { width: W, height: H, channels: 1 } }).blur(5).extractChannel(0).raw().toBuffer()
+    m = Buffer.from(m)
+    for (let i = 0; i < W * H; i++) m[i] = Math.round(m[i] * (1 - cl(fb[i] / 255 * 3)))
   }
   const soft = await sharp(m, { raw: { width: W, height: H, channels: 1 } }).blur(3).extractChannel(0).raw().toBuffer()
   // "hold": how freely a pixel may move - zero at the region's edge, full ~25 px inside it
@@ -82,6 +96,11 @@ export async function ambientFrames(platePath, regions, frames, fps, cacheRoot) 
       for (let x = 0; x < bw; x++) {
         const X = x + x0, Y = y + y0, i = y * bw + x
         if (r.kind === "water") { ph[i] = n1(X / 40, Y / 12) * 6.283; continue }
+        if (r.kind === "rays") {
+          const [cx, cy] = r.center, ex = X - cx, ey = Y - cy, el = Math.hypot(ex, ey) || 1, sp = d.speed * (0.7 + 0.6 * n2(X / d.scale, Y / d.scale))
+          vx[i] = (ex / el) * sp; vy[i] = (ey / el) * sp; ph[i] = n3(X / (d.scale * 1.7), Y / (d.scale * 1.7))
+          continue
+        }
         const a = (n1(X / d.scale, Y / d.scale) - 0.5) * 2 * d.swirl, sp = d.speed * (0.65 + 0.7 * n2(X / d.scale + 9, Y / d.scale))
         const c = Math.cos(a), s = Math.sin(a), ux = dx / dl, uy = dy / dl
         vx[i] = (ux * c - uy * s) * sp; vy[i] = (ux * s + uy * c) * sp
@@ -113,6 +132,12 @@ export async function ambientFrames(platePath, regions, frames, fps, cacheRoot) 
             const w0 = 1 - Math.abs(2 * p0 - 1)
             const o0 = (p0 - 0.5) * T * hold, o1 = (p1 - 0.5) * T * hold
             s = [0, 1, 2].map((k) => at(X - vx[i] * o0, Y - vy[i] * o0, k) * w0 + at(X - vx[i] * o1, Y - vy[i] * o1, k) * (1 - w0))
+            if (regions[ri].kind === "rays") {
+              // pulses of light running outwards along the rays, strongest on the bright ones
+              const [cx, cy] = regions[ri].center, rr = Math.hypot(X - cx, Y - cy), l = (s[0] + s[1] + s[2]) / 3
+              const g = 1 + d.pulse * hold * cl((l - 50) / 90) * Math.sin(rr * 0.022 - t * 3.2 + ph[i] * 4)
+              s = s.map((v) => Math.min(255, v * g))
+            }
           }
           c = c.map((v, k) => v * (1 - wgt) + s[k] * wgt)
           alpha = Math.max(alpha, wgt)
