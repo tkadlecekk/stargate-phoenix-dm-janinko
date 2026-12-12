@@ -31,7 +31,37 @@ const vnoise = (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 *
 // ---- the surface: height h (units), albedo, specular, emission, per pixel
 const NP = N * N
 const H = new Float32Array(NP), ALB = new Float32Array(NP * 3), SPEC = new Float32Array(NP), SHIN = new Float32Array(NP), EMI = new Float32Array(NP), ALPHA = new Float32Array(NP)
-const STEEL = [0.47, 0.475, 0.5], PLATE = [0.29, 0.3, 0.32], TRACK = [0.15, 0.155, 0.168], DARK = [0.2, 0.205, 0.22]
+// ---- styles: the same geometry, as the work of an old civilisation (GATE_STYLE=<name>)
+const STYLES = {
+  bronze:   { rim: [0.5, 0.36, 0.2], plate: [0.36, 0.26, 0.15], track: [0.17, 0.13, 0.09], dark: [0.22, 0.16, 0.1], orn: "meander", inlay: null, patina: [0.22, 0.46, 0.4], pat: 0.75, wear: 1, spec: 0.8 },
+  irongold: { rim: [0.27, 0.26, 0.25], plate: [0.2, 0.19, 0.185], track: [0.11, 0.105, 0.1], dark: [0.15, 0.14, 0.135], orn: "braid", inlay: [0.86, 0.64, 0.26], patina: [0.38, 0.19, 0.09], pat: 0.45, wear: 1.2, spec: 0.6 },
+  obsidian: { rim: [0.72, 0.56, 0.26], plate: [0.075, 0.075, 0.085], track: [0.05, 0.05, 0.058], dark: [0.07, 0.07, 0.08], orn: "glyphs", inlay: [0.85, 0.66, 0.3], patina: [0.3, 0.25, 0.15], pat: 0.2, wear: 0.7, spec: 1.2 },
+  egypt:    { rim: [0.55, 0.4, 0.22], plate: [0.56, 0.46, 0.33], track: [0.3, 0.25, 0.18], dark: [0.4, 0.33, 0.24], orn: "lotus", inlay: [0.14, 0.24, 0.55], patina: [0.3, 0.22, 0.14], pat: 0.5, wear: 1.3, spec: 0.35 },
+  maya:     { rim: [0.4, 0.4, 0.36], plate: [0.33, 0.34, 0.3], track: [0.17, 0.18, 0.16], dark: [0.24, 0.25, 0.22], orn: "stepfret", inlay: [0.2, 0.48, 0.32], patina: [0.18, 0.4, 0.28], pat: 0.6, wear: 1.4, spec: 0.4 },
+  silver:   { rim: [0.62, 0.62, 0.64], plate: [0.45, 0.45, 0.47], track: [0.2, 0.2, 0.21], dark: [0.3, 0.3, 0.31], orn: "zigzag", inlay: [0.1, 0.1, 0.11], patina: [0.08, 0.08, 0.09], pat: 0.8, wear: 1, spec: 1 },
+  copper:   { rim: [0.62, 0.34, 0.2], plate: [0.46, 0.25, 0.15], track: [0.2, 0.12, 0.08], dark: [0.3, 0.17, 0.11], orn: "scales", inlay: [0.2, 0.62, 0.6], patina: [0.24, 0.55, 0.5], pat: 0.55, wear: 1.1, spec: 0.8 },
+  amber:    { rim: [0.36, 0.34, 0.32], plate: [0.21, 0.2, 0.2], track: [0.1, 0.1, 0.1], dark: [0.14, 0.135, 0.13], orn: "rings", inlay: [0.55, 0.3, 0.08], glow: 0.35, patina: [0.25, 0.2, 0.15], pat: 0.4, wear: 1.1, spec: 0.7 },
+  meteor:   { rim: [0.52, 0.5, 0.47], plate: [0.34, 0.33, 0.31], track: [0.15, 0.145, 0.14], dark: [0.22, 0.21, 0.2], orn: "sun", inlay: [0.78, 0.7, 0.45], patina: [0.35, 0.2, 0.1], pat: 0.5, wear: 1.3, spec: 0.75, crystal: 1 },
+  bluesteel:{ rim: [0.44, 0.47, 0.54], plate: [0.25, 0.28, 0.34], track: [0.11, 0.12, 0.15], dark: [0.17, 0.19, 0.23], orn: "scroll", inlay: [0.75, 0.76, 0.78], patina: [0.16, 0.14, 0.12], pat: 0.5, wear: 1, spec: 0.9 },
+}
+const ST = STYLES[process.env.GATE_STYLE ?? "bronze"]
+const STEEL = ST.rim, PLATE = ST.plate, TRACK = ST.track, DARK = ST.dark
+const WEAR = new Float32Array(NP)
+// the frieze's ornament: 1 where it is cut into the plate; u along the ring (in tiles), v across (0..1)
+const BM = (rows) => (u, v) => { const W = rows[0].length, Hh = rows.length; const x = Math.floor((((u % 1) + 1) % 1) * W), y = Math.floor(cl(v, 0, 0.999) * Hh); return rows[y][x] === "#" ? 1 : 0 }
+const line = (d, w) => ss(w, w * 0.45, Math.abs(d))
+const ORN = {
+  meander: BM(["########.", "#.......#", "#.#####.#", "#.#...#.#", "#.#.#.#.#", "#...#...#", "#####.###"].map((r) => r)),
+  stepfret: BM(["#.......", "##......", "###...##", "####..##", "##..####", "##...###", "......##", ".......#"]),
+  zigzag: (u, v) => { const t = Math.abs(((u * 2) % 1 + 1) % 1 * 2 - 1); return Math.max(line(v - (0.15 + 0.3 * t), 0.06), line(v - (0.55 + 0.3 * t), 0.06)) },
+  braid: (u, v) => { const a = 0.5 + 0.34 * Math.sin(2 * Math.PI * u), b = 0.5 - 0.34 * Math.sin(2 * Math.PI * u); return Math.max(line(v - a, 0.07), line(v - b, 0.07), line(v - 0.5, 0.025) * 0) },
+  scales: (u, v) => { const row = Math.floor(v * 3), uu = u * 2 + (row % 2) * 0.5, f = ((uu % 1) + 1) % 1, y = v * 3 - row; return line(Math.hypot(f - 0.5, y) - 0.5, 0.06) },
+  rings: (u, v) => { const f = ((u * 2 % 1) + 1) % 1, g = (((u * 2 + 0.5) % 1) + 1) % 1; return Math.max(line(Math.hypot(f - 0.5, (v - 0.5) * 0.5) - 0.3, 0.035), line(Math.hypot(g - 0.5, (v - 0.5) * 0.5) - 0.3, 0.035) * 0.9) },
+  sun: (u, v) => { const f = ((u * 3 % 1) + 1) % 1, t = Math.abs(f * 2 - 1); return (v < 0.5 ? (v * 2 < 1 - t ? 1 : 0) : ((v - 0.5) * 2 > t ? 1 : 0)) * (Math.abs(v - 0.5) > 0.04 ? 1 : 0) },
+  lotus: (u, v) => { const f = ((u * 2 % 1) + 1) % 1, d = Math.hypot(f - 0.5, (v - 0.85) * 0.9); return Math.max(line(d - 0.42, 0.05), line(d - 0.26, 0.04), line(Math.hypot(f - 0.5, v - 0.2) - 0.06, 0.05)) },
+  scroll: (u, v) => { const f = ((u * 1.5 % 1) + 1) % 1, cx = 0.5, cy = 0.45, dx = f - cx, dy = (v - cy) * 0.66, rr = Math.hypot(dx, dy), an = Math.atan2(dy, dx); const sp = ((rr - 0.06 - 0.045 * ((an / (2 * Math.PI) + 1) % 1)) % 0.09 + 0.09) % 0.09; return rr < 0.33 ? line(sp - 0.045, 0.02) : line(v - 0.9, 0.06) },
+  glyphs: (u, v) => { const t = Math.floor(u * 1.4), f = ((u * 1.4 % 1) + 1) % 1; let m = line(Math.min(Math.abs(v - 0.06), Math.abs(v - 0.94)), 0.03); for (let k = 0; k < 4; k++) { const x0 = 0.15 + 0.7 * hash(t * 13 + k), y0 = 0.2 + 0.6 * hash(t * 7 + k * 3), x1 = 0.15 + 0.7 * hash(t * 5 + k * 11), y1 = 0.2 + 0.6 * hash(t * 17 + k); const ex = x1 - x0, ey = y1 - y0, q = cl(((f - x0) * ex + (v - y0) * ey) / (ex * ex + ey * ey + 1e-6)); m = Math.max(m, line(Math.hypot(f - x0 - q * ex, v - y0 - q * ey), 0.035), line(Math.hypot(f - x0, v - y0) - 0.03, 0.03)) } return m },
+}
 const angDist = (th, period, offset) => { const m = ((((th - offset) % period) + period) % period); return Math.min(m, period - m) } // deg
 for (let j = 0; j < N; j++)
   for (let i = 0; i < N; i++) {
@@ -68,14 +98,16 @@ for (let j = 0; j < N; j++)
       const seam = arc(Math.min(angDist(th, 40, 20), angDist(th, 40, 0)))
       h -= 7 * ss(4, 1.2, seam) // seam with chamfered plate ends
       h -= 3 * (ss(976, 972, r) + ss(1066, 1070, r)) // chamfered plate edges
-      // energy channel with its inlay
-      const ch = ss(1004, 1007, r) * ss(1026, 1023, r)
-      h -= 3.5 * ch
-      if (r > 1007 && r < 1023) { alb = DARK; sp = 0.3 }
-      const glow = Math.exp(-(((r - 1015) / 2.6) ** 2)) * ss(4, 8, seam)
-      em = 0.55 * glow + 0.12 * ch * ss(4, 8, seam)
-      // machined grooves
-      if (r > 1032 && r < 1062) { const g = Math.abs(((r - 1032) % 7.5) - 3.75); h -= 0.9 * ss(1.1, 0.3, 3.75 - g) }
+      // a bead row above and below the frieze
+      for (const rb of [982, 1058]) { const db = (((th * Math.PI * r) / 180 % 9) + 9) % 9 - 4.5, q = Math.hypot(db, r - rb); if (q < 2.6) h = Math.max(h, 11 + 1.6 * Math.sqrt(1 - (q / 2.6) ** 2)) }
+      // the frieze: an ornament cut into the plate, with an inlay in the cut
+      if (r > 992 && r < 1048) {
+        const u = (th * Math.PI * 1020) / 180 / 56, v = (r - 992) / 56
+        const o = ORN[ST.orn](u, v) * ss(3, 7, seam)
+        h -= 2.4 * o
+        if (o > 0.4 && ST.inlay) { alb = ST.inlay; sp = 0.9; sh = 70; em = (ST.glow ?? 0) * o }
+      }
+      h -= 1.2 * (ss(990, 992, r) * ss(1050, 1048, r)) // the frieze is a sunk panel
       // bolts near the seams between chevrons
       for (const rb of [988, 1048]) for (const s2 of [-1, 1]) {
         const db = arc(angDist(th, 40, 20 + s2 * 3.2)), q = Math.hypot(db, r - rb)
@@ -91,18 +123,27 @@ for (let j = 0; j < N; j++)
     // circular brushing everywhere (varies across the radius only)
     const br0 = 0.94 + 0.08 * vnoise(r * 2.3) + 0.04 * vnoise(r * 9.1 + th * 0.02)
     // wear: large soft patches and fine grain, so it is metal that has been used, not a drawing
-    const wear = fbm(dx / 55, dy / 55), grain = vn2(dx / 2.2, dy / 2.2)
+    const wear = fbm(dx / 55, dy / 55) * ST.wear + 0.5 * (1 - ST.wear), grain = vn2(dx / 2.2, dy / 2.2)
     const br = br0 * (0.8 + 0.34 * wear) * (0.94 + 0.1 * grain)
     // fine scratches along the ring
     const scr = vnoise(r * 0.9 + 37) > 0.93 && vnoise(th * 0.7 + r * 0.05) > 0.6 ? 1.15 : 1
-    H[p] = h
+    H[p] = h; WEAR[p] = fbm(dx / 23 + 9, dy / 23 + 4)
+    if (ST.crystal) { const c = Math.abs(Math.sin((dx * 0.8 + dy * 0.3) * 0.9 + 3 * fbm(dx / 9, dy / 9))) ; alb = alb.map((v) => v * (0.9 + 0.12 * (c > 0.9 ? 1 : 0))) }
     ALB[p * 3] = alb[0] * br; ALB[p * 3 + 1] = alb[1] * br; ALB[p * 3 + 2] = alb[2] * br
-    SPEC[p] = sp * (0.7 + 0.35 * vnoise(r * 4.7)) * (0.75 + 0.5 * wear) * scr; SHIN[p] = sh; EMI[p] = em
+    SPEC[p] = ST.spec * sp * (0.7 + 0.35 * vnoise(r * 4.7)) * (0.75 + 0.5 * wear) * scr; SHIN[p] = sh; EMI[p] = em
   }
 
 // ---- cavities darker (ambient occlusion from the height field)
-const blurH = await sharp(Buffer.from(H.buffer), { raw: { width: N, height: N, channels: 1, depth: "float" } }).blur(Math.max(1, 6 * S)).raw({ depth: "float" }).toBuffer()
-const BH = new Float32Array(blurH.buffer, blurH.byteOffset, NP)
+// (three box passes each way, about a gaussian of 6 units)
+const boxBlur = (src, rad) => {
+  let a = Float32Array.from(src), t = new Float32Array(NP)
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < N; y++) { let acc = 0; const o = y * N; for (let x = -rad; x <= rad; x++) acc += a[o + cl(x, 0, N - 1)]; for (let x = 0; x < N; x++) { t[o + x] = acc / (2 * rad + 1); acc += a[o + Math.min(N - 1, x + rad + 1)] - a[o + Math.max(0, x - rad)] } }
+    for (let x = 0; x < N; x++) { let acc = 0; for (let y = -rad; y <= rad; y++) acc += t[cl(y, 0, N - 1) * N + x]; for (let y = 0; y < N; y++) { a[y * N + x] = acc / (2 * rad + 1); acc += t[Math.min(N - 1, y + rad + 1) * N + x] - t[Math.max(0, y - rad) * N + x] } }
+  }
+  return a
+}
+const BH = boxBlur(H, Math.max(1, Math.round(6 * S)))
 
 // ---- light it
 const L = (() => { const v = [-0.42, -0.62, 0.66], n = Math.hypot(...v); return v.map((x) => x / n) })()
@@ -122,7 +163,10 @@ for (let j = 1; j < N - 1; j++)
     const o = p * 4
     for (let k = 0; k < 3; k++) {
       const v = ALB[p * 3 + k] * (0.32 * ao + 1.05 * diff) + spec * 0.85 + SPEC[p] * 0.08 * sky * ao
-      out[o + k] = Math.round(cl(v) * 255)
+      // patina settles in the cavities and in patches
+      const pw = cl((Math.max(0, BH[p] - H[p] - 1.2) * 0.22 + ss(0.56, 0.8, WEAR[p]) * 0.7) * ST.pat)
+      const pv = v * (1 - pw) + ST.patina[k] * (0.35 + 0.6 * diff) * pw
+      out[o + k] = Math.round(cl(pv) * 255)
     }
     // the inlay's warm glow, the chevrons' colour
     const e = EMI[p]
