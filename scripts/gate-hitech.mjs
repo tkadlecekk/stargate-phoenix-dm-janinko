@@ -44,7 +44,61 @@ const STYLES = {
   meteor:   { rim: [0.52, 0.5, 0.47], plate: [0.34, 0.33, 0.31], track: [0.15, 0.145, 0.14], dark: [0.22, 0.21, 0.2], orn: "sun", inlay: [0.78, 0.7, 0.45], patina: [0.35, 0.2, 0.1], pat: 0.5, wear: 1.3, spec: 0.75, crystal: 1 },
   bluesteel:{ rim: [0.44, 0.47, 0.54], plate: [0.25, 0.28, 0.34], track: [0.11, 0.12, 0.15], dark: [0.17, 0.19, 0.23], orn: "scroll", inlay: [0.75, 0.76, 0.78], patina: [0.16, 0.14, 0.12], pat: 0.5, wear: 1, spec: 0.9 },
 }
+const AN = { rim: [0.3, 0.31, 0.33], plate: [0.19, 0.195, 0.21], track: [0.11, 0.115, 0.125], dark: [0.135, 0.14, 0.15], patina: [0.07, 0.07, 0.075], pat: 0.3, wear: 0.7, spec: 0.75, cells: 32 }
+const tint = (c, t) => c.map((v, i) => v * t[i])
+const BLUE = [0.25, 0.55, 1]
+const RIDGE = { k: "round", r0: 958, r1: 970, h0: 7, a: 4, m: "rim" }
+const EDGE = (r0) => ({ k: "round", r0, r1: 1084, h0: 2, a: 7, m: "rim", half: 1 })
+// the outer ring in the manner of the SG-1 and Atlantis gates (dark anthracite), 32 symbol cells
+Object.assign(STYLES, {
+  sg1:      { ...AN, outer: [RIDGE, { k: "rib", r0: 970, r1: 1010, h: 3, a: 4, p: 0.7, w: 0.35, m: "dark" }, { k: "flat", r0: 1010, r1: 1022, h: 9, m: "rim" },
+              { k: "blocks", r0: 1022, r1: 1078, h: 8, a: 5, n: 3, gap: 1.2, taper: 0.6, m: "plate", bolts: { r: [1036, 1064], p: 40 / 3, off: 20 / 3 } }, EDGE(1078)] },
+  sg1heavy: { ...AN, rim: tint(AN.rim, [0.95, 0.95, 0.95]), outer: [RIDGE, { k: "rib", r0: 970, r1: 1030, h: 2, a: 6, p: 1.1, w: 0.42, m: "dark" },
+              { k: "blocks", r0: 1030, r1: 1080, h: 8, a: 7, n: 2, gap: 1.6, taper: 1, m: "plate" }, EDGE(1080)] },
+  sg1steps: { ...AN, outer: [RIDGE, { k: "flat", r0: 970, r1: 985, h: 9, m: "plate" }, { k: "rib", r0: 985, r1: 1015, h: 3, a: 4, p: 0.6, w: 0.3, m: "dark" },
+              { k: "flat", r0: 1015, r1: 1028, h: 10, m: "rim" }, { k: "flat", r0: 1028, r1: 1050, h: 12, m: "plate" },
+              { k: "blocks", r0: 1050, r1: 1080, h: 12, a: 4, n: 4, gap: 0.9, taper: 0.3, m: "plate" }, EDGE(1080)] },
+  atlantis: { ...AN, rim: [0.28, 0.3, 0.34], plate: [0.17, 0.185, 0.215], ecol: BLUE, outer: [{ k: "round", r0: 958, r1: 1000, h0: 6, a: 6, m: "rim" },
+              { k: "light", r0: 1000, r1: 1012, h: 4, em: 0.4, m: "dark" }, { k: "round", r0: 1012, r1: 1084, h0: 3, a: 12, m: "plate", seams: { p: 10, off: 5 } }] },
+  atlseg:   { ...AN, rim: [0.28, 0.3, 0.34], plate: [0.17, 0.185, 0.215], outer: [RIDGE, { k: "panels", r0: 970, r1: 1076, h: 9, p: 40 / 6, off: 0, alt: 3, m: "plate" }, EDGE(1076)] },
+  hybrid:   { ...AN, outer: [RIDGE, { k: "rib", r0: 970, r1: 1005, h: 3, a: 4, p: 0.7, w: 0.35, m: "dark" }, { k: "round", r0: 1005, r1: 1084, h0: 3, a: 10, m: "plate", seams: { p: 20, off: 10 } }] },
+  ribs:     { ...AN, plate: [0.16, 0.16, 0.17], outer: [RIDGE, { k: "rib", r0: 970, r1: 1060, h: 2, a: 6, p: 2, w: 0.5, m: "plate" }, { k: "flat", r0: 1060, r1: 1078, h: 9, m: "rim" }, EDGE(1078)] },
+  atldouble:{ ...AN, rim: [0.28, 0.3, 0.34], plate: [0.17, 0.185, 0.215], ecol: BLUE, outer: [RIDGE, { k: "flat", r0: 970, r1: 990, h: 5, m: "dark" }, { k: "round", r0: 990, r1: 1004, h0: 5, a: 5, m: "rim" },
+              { k: "light", r0: 1004, r1: 1016, h: 4, em: 0.35, m: "dark" }, { k: "round", r0: 1016, r1: 1030, h0: 5, a: 5, m: "rim" }, { k: "panels", r0: 1030, r1: 1084, h: 9, p: 40 / 3, off: 20 / 3, dome: 3, edge: 1, m: "plate" }] },
+  riveted:  { ...AN, outer: [RIDGE, { k: "rib", r0: 970, r1: 1000, h: 3, a: 4, p: 0.7, w: 0.35, m: "dark" },
+              { k: "panels", r0: 1000, r1: 1078, h: 9, p: 10, off: 5, m: "plate", bolts: { r: [1010, 1068], p: 2.5, off: 1.25 } }, EDGE(1078)] },
+  louvres:  { ...AN, rim: [0.28, 0.3, 0.34], plate: [0.17, 0.185, 0.215], ecol: BLUE, outer: [RIDGE, { k: "flat", r0: 970, r1: 985, h: 8, m: "rim" },
+              { k: "rib", r0: 985, r1: 1058, h: 9, a: -2.5, p: 2.5, w: 0.12, m: "plate" }, { k: "light", r0: 1058, r1: 1068, h: 5, em: 0.35, m: "dark" }, EDGE(1068)] },
+})
 const ST = STYLES[process.env.GATE_STYLE ?? "bronze"]
+const CELLS = ST.cells ?? 45, CD = 360 / CELLS
+const ECOL = ST.ecol ?? [1, 0.47, 0.12]
+// the outer ring, tier by tier from the inside out
+const OUTER = (r, th, arc) => {
+  const T = ST.outer.find((t) => r >= t.r0 && r < t.r1) ?? ST.outer[ST.outer.length - 1]
+  const u = cl((r - T.r0) / (T.r1 - T.r0)), q = { h: T.h ?? 0, m: T.m, em: 0 }
+  const chamfer = (c) => c * (ss(T.r0 + c, T.r0, r) + ss(T.r1 - c, T.r1, r))
+  if (T.k === "round") q.h = T.h0 + T.a * (T.half ? Math.cos((Math.PI / 2) * u) : Math.sin(Math.PI * u))
+  if (T.k === "flat") q.h = T.h - chamfer(2)
+  if (T.k === "rib") { const f = arc(angDist(th, T.p, 0)) / arc(T.p); q.h = T.h + T.a * ss(T.w, T.w * 0.45, f) - chamfer(1.5) }
+  if (T.k === "light") { q.h = T.h - 2 * ss(T.r0 + 2, T.r0, r) * 0 ; q.em = T.em * Math.exp(-(((r - (T.r0 + T.r1) / 2) / ((T.r1 - T.r0) / 5)) ** 2)) }
+  if (T.k === "blocks") {
+    q.h = T.h - chamfer(1.5)
+    const ph = ((th % 40) + 40) % 40, cz = 9, len = (40 - 2 * cz) / T.n
+    for (let b = 0; b < T.n; b++) {
+      const half = (len - T.gap) / 2 - T.taper * u, c = cz + len * (b + 0.5)
+      const ed = Math.min(arc(half - Math.abs(ph - c)), (r - T.r0 - 2), (T.r1 - 2 - r))
+      if (ed > 0) { q.h = T.h + T.a * ss(0, 3, ed); q.m = T.m }
+    }
+  }
+  if (T.k === "panels") {
+    const sd = arc(angDist(th, T.p, T.off)), idx = Math.floor((((th - T.off) / T.p) % 1e4 + 1e4))
+    q.h = T.h + (T.alt && idx % 2 ? T.alt : 0) + (T.dome ? T.dome * Math.sin(Math.PI * u) : 0) - 5 * ss(3, 0.8, sd) - chamfer(2)
+  }
+  if (T.seams) q.h -= 4 * ss(2.5, 0.7, arc(angDist(th, T.seams.p, T.seams.off)))
+  if (T.bolts) for (const rb of T.bolts.r) { const d = Math.hypot(arc(angDist(th, T.bolts.p, T.bolts.off)), r - rb); if (d < 4.5) { q.h = Math.max(q.h, q.h + 2.5 * Math.sqrt(1 - (d / 4.5) ** 2)); q.m = "rim" } }
+  return q
+}
 const STEEL = ST.rim, PLATE = ST.plate, TRACK = ST.track, DARK = ST.dark
 const WEAR = new Float32Array(NP)
 // the frieze's ornament: 1 where it is cut into the plate; u along the ring (in tiles), v across (0..1)
@@ -84,13 +138,16 @@ for (let j = 0; j < N; j++)
     } else if (r < 958) { // the track
       alb = TRACK; sp = 0.22; sh = 25
       h = 1.6 * (ss(846, 841, r) + ss(953, 958, r)) // fillets at its walls
-      const dd = arc(angDist(th, 8, 4)) // dividers between cells (cells centred on k * 8 deg)
+      const dd = arc(angDist(th, CD, CD / 2)) // dividers between cells (cells centred on k * CD deg)
       if (dd < 5) { h = Math.max(h, 4 * ss(5, 2.6, dd)); if (dd < 4) { alb = STEEL; sp = 0.75; sh = 70 } }
       // a stud at each end of each divider
       for (const rs of [849, 950]) {
         const q = Math.hypot(dd, r - rs)
         if (q < 4.2) { h = Math.max(h, 4 + 2.2 * Math.sqrt(1 - (q / 4.2) ** 2)); alb = STEEL; sp = 0.9; sh = 80 }
       }
+    } else if (ST.outer) {
+      const q = OUTER(r, th, arc)
+      h = q.h; alb = q.m === "rim" ? STEEL : q.m === "dark" ? DARK : PLATE; sp = q.m === "rim" ? 0.8 : 0.45; sh = q.m === "rim" ? 70 : 40; em = q.em
     } else if (r < 972) { // polished ridge
       h = 8 + 4 * Math.sin(Math.PI * cl((r - 958) / 14)); alb = STEEL; sp = 0.95; sh = 100
     } else if (r < 1070) { // armour plates
@@ -170,21 +227,21 @@ for (let j = 1; j < N - 1; j++)
     }
     // the inlay's warm glow, the chevrons' colour
     const e = EMI[p]
-    if (e > 0) { out[o] = Math.min(255, out[o] + e * 255); out[o + 1] = Math.min(255, out[o + 1] + e * 120); out[o + 2] = Math.min(255, out[o + 2] + e * 30) }
+    if (e > 0) for (let k = 0; k < 3; k++) out[o + k] = Math.min(255, out[o + k] + e * 255 * ECOL[k])
     out[o + 3] = Math.round(ALPHA[p] * 255)
   }
 
 // ---- the symbols, one per cell, with a soft shadow into the track
 const gl = await sharp(GLYPHS).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-const GW = gl.info.width, GH = gl.info.height, GD = gl.data, SPR = 130, YC = 67.5, RC = 961 - YC
+const GW = gl.info.width, GH = gl.info.height, GD = gl.data, SPR = 130, YC = 67.5, RC = 899.5, GS = CELLS < 40 ? 1.2 : 1 // centred in the track; bigger in bigger cells
 const gs = (x, y, k) => {
   if (x < 0 || y < 0 || x >= GW - 1 || y >= GH - 1) return 0
   const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, q = (y0 * GW + x0) * 4 + k
   return GD[q] * (1 - fx) * (1 - fy) + GD[q + 4] * fx * (1 - fy) + GD[q + GW * 4] * (1 - fx) * fy + GD[q + GW * 4 + 4] * fx * fy
 }
 const glyphAt = (r, th, k) => {
-  const cell = Math.round(th / 8), c = ((cell % 45) + 45) % 45, dth = th - cell * 8
-  const x = SPR / 2 + (dth * Math.PI * RC) / 180, y = 961 - r
+  const cell = Math.round(th / CD), c = ((cell % CELLS) + CELLS) % CELLS, dth = th - cell * CD
+  const x = SPR / 2 + (dth * Math.PI * RC) / 180 / GS, y = YC + (RC - r) / GS
   if (x < 4 || x > SPR - 4) return 0
   return gs(c * SPR + x, y, k)
 }
