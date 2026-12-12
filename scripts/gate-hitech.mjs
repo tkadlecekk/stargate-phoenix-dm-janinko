@@ -100,6 +100,32 @@ const CHEVRON = (t, r) => {
   }
   return { h, m, ec, cover: cl(d * S * CV.k + 0.5) }
 }
+// ---- a bracket the original chevron is welded on (CHEV3='{...}'): drawn in the gate's metal, behind
+// the chevron, following its V with a margin, wings along the ring's edge (in units of the opening's
+// chevron, scaled with it about its lamp)
+const BR = process.env.CHEV3 ? { k: 1.1, m: 12, wings: 30, wingH: 34, slats: "h", bolts: 1, weld: 1, step: 0, ...JSON.parse(process.env.CHEV3) } : null
+const BRACKET = (t, r) => {
+  const rr = 1024 + (r - 1024) / BR.k, tt = Math.abs(t) / BR.k, RTb = 945, ROb = 1084 / 1 // its top on the ring's edge
+  const top = (1084 - 1024) / BR.k + 1024 - rr
+  const v = (0.9 * (rr - RTb) + BR.m - tt) / 1.345, bot = rr - (RTb - BR.m * 0.7)
+  let d = Math.min(v, bot, top), inWing = 0
+  if (BR.wings) { const w = Math.min(top, rr - (1084 - BR.wingH), 0.9 * (1084 - RTb) + BR.m + BR.wings - tt); if (w > d) { d = w; inWing = 1 } }
+  if (d <= 0) return null
+  let h = 13 + 3 * ss(0, 3, d), m = d < 3 ? "rim" : "plate"
+  if (BR.step && inWing && rr < 1084 - BR.wingH / 2) h -= 2
+  // slats in the wings, beside the chevron
+  const side = tt - (0.9 * (rr - RTb) + BR.m)
+  if (BR.slats && inWing && side > 4 && d > 4) {
+    if (BR.slats === "h") { const f = (((rr - 1000) % 7) + 7) % 7; if (f < 3) { h -= 1.4 * ss(0, 0.8, Math.min(f, 3 - f)); m = "dark" } }
+    if (BR.slats === "v") { const f = ((tt % 8) + 8) % 8; if (f < 3.4) { h -= 1.6 * ss(0, 0.8, Math.min(f, 3.4 - f)); m = "dark" } }
+  }
+  // weld bead where it meets the ring
+  if (BR.weld && d < 3.2) { h = 12 + 1.8 * Math.sin(Math.PI * d / 3.2) * (0.75 + 0.25 * Math.sin((rr + tt) * 1.7)); m = "rim" }
+  if (BR.bolts) for (const [bt, br] of [[0.9 * (1084 - RTb) + BR.m + BR.wings - 10, 1084 - BR.wingH / 2], [0.9 * (1084 - RTb) + BR.m + 8, 1084 - BR.wingH / 2], [0, RTb - BR.m * 0.2]]) {
+    const q = Math.hypot(tt - bt, rr - br); if (q < 4.5) { h += 2.5 * Math.sqrt(1 - (q / 4.5) ** 2); m = "rim" }
+  }
+  return { h, m }
+}
 // ---- the surface: height h (units), albedo, specular, emission, per pixel
 const NP = N * N
 const H = new Float32Array(NP), ALB = new Float32Array(NP * 3), SPEC = new Float32Array(NP), SHIN = new Float32Array(NP), EMI = new Float32Array(NP), ALPHA = new Float32Array(NP), EMC = new Float32Array(NP * 3)
@@ -257,6 +283,10 @@ for (let j = 0; j < N; j++)
       h = 11 - 9 * ss(1070, R_OUT, r) ** 1.5; alb = STEEL; sp = 0.9; sh = 90
     }
     let ecol = null
+    if (BR && r > 900) {
+      const phi = ((((th + 20) % 40) + 40) % 40) - 20, q = BRACKET((phi * Math.PI * r) / 180, r)
+      if (q) { h = q.h; em = 0; alb = q.m === "rim" ? STEEL : q.m === "dark" ? DARK : PLATE; sp = q.m === "rim" ? 0.8 : 0.45; sh = q.m === "rim" ? 70 : 40 }
+    }
     if (CV && r > 900) {
       const phi = ((((th + 20) % 40) + 40) % 40) - 20, q = CHEVRON((phi * Math.PI * r) / 180, r)
       if (q && q.housing) { h += 4; alb = PLATE }
