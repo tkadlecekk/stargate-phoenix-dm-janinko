@@ -147,6 +147,7 @@
       "kind": "shot",
       "name": "Kaeri",
       "image": "session-001-intro-2.webp",
+      "ambient": [{"kind": "fall", "poly": [[380, 295], [790, 295], [790, 375], [380, 375]], "key": "bright", "dir": [0, 1]}, {"kind": "mist", "poly": [[380, 345], [760, 345], [760, 400], [380, 400]], "dir": [1, -0.2], "speed": 8}, {"kind": "clouds", "poly": [[170, 0], [800, 0], [800, 110], [640, 118], [400, 100], [170, 80]], "dir": [1, 0]}],
       "flash": 0.25,
       "parallax": {
         "anchor": [
@@ -169,6 +170,7 @@
       "kind": "shot",
       "name": "Kaeri",
       "image": "session-001-intro-kaeri-2.webp",
+      "ambient": [{"kind": "clouds", "poly": [[0, 0], [1600, 0], [1600, 462], [0, 462]], "dir": [-1, 0.05]}, {"kind": "mist", "poly": [[380, 478], [1600, 478], [1600, 560], [380, 560]], "dir": [-1, 0], "speed": 6}],
       "parallax": {
         "anchor": [
           0.26,
@@ -244,6 +246,7 @@
       "kind": "shot",
       "name": "Owen",
       "image": "session-001-2.webp",
+      "ambient": [{"kind": "water", "poly": [[0, 650], [300, 650], [560, 620], [600, 500], [1600, 490], [1600, 900], [0, 900]]}, {"kind": "clouds", "poly": [[620, 0], [1600, 0], [1600, 90], [1300, 115], [620, 45]], "dir": [1, 0]}],
       "flash": 0.25,
       "label": "Dr. Owen Hale",
       "parallax": {

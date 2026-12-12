@@ -1,0 +1,125 @@
+// Living surroundings: clouds drift, mist curls, waterfalls fall, water ripples - small motions in
+// the still pictures, rendered as a PNG sequence that the renderer lays over a shot's surroundings
+// (the parallax plate, under the subject, before the camera move).
+//
+// A shot carries in intro/timeline.json
+//   ambient = [ { kind, poly, key?, dir?, speed? }, ... ]
+//     kind   "clouds" | "mist" | "fall" (flowing: the picture is advected along a gently swirling
+//            flow, two phases cross-faded so it never stretches - the classic flow-map loop)
+//            "water" (reflections wobble sideways with the ripples and the bright ones glint)
+//     poly   [[x, y], ...] the region, in the 1600 x 900 picture; edges are feathered and the
+//            motion fades out towards them, so nothing is dragged in from outside
+//     key    "bright": only the light parts inside the region (a waterfall's streams)
+//     dir    [dx, dy] the flow's direction (clouds, mist, fall); speed px/s of the picture
+// Frames are cached in local/cache/ambient/ (keyed by the plate, the regions and the frame count).
+import sharp from "sharp"
+import fs from "node:fs"
+import path from "node:path"
+import crypto from "node:crypto"
+
+const W = 1600, H = 900
+const DEF = {
+  clouds: { speed: 9, period: 3.2, swirl: 0.6, scale: 160 },
+  mist: { speed: 12, period: 2.6, swirl: 1.2, scale: 90 },
+  fall: { speed: 70, period: 0.7, swirl: 0.15, scale: 40 },
+  water: { amp: 2.2, glint: 0.28 },
+}
+const cl = (v) => Math.max(0, Math.min(1, v))
+
+// smooth value noise in [0, 1]
+function noise2(seed) {
+  const h = (x, y) => { let n = (x * 374761393 + y * 668265263 + seed * 2246822519) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295 }
+  return (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy)
+    const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1)
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy
+  }
+}
+
+async function regionMask(poly, key, plate) {
+  const pts = poly.map(([x, y]) => `${x},${y}`).join(" ")
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><polygon points="${pts}" fill="#fff"/></svg>`
+  let m = await sharp(Buffer.from(svg)).extractChannel(0).raw().toBuffer()
+  if (key === "bright") {
+    m = Buffer.from(m)
+    for (let i = 0; i < W * H; i++) { const l = (plate[i * 3] + plate[i * 3 + 1] + plate[i * 3 + 2]) / 3; m[i] = Math.round(m[i] * cl((l - 120) / 50)) }
+  }
+  const soft = await sharp(m, { raw: { width: W, height: H, channels: 1 } }).blur(3).extractChannel(0).raw().toBuffer()
+  // "hold": how freely a pixel may move - zero at the region's edge, full ~25 px inside it
+  const hold = await sharp(m, { raw: { width: W, height: H, channels: 1 } }).blur(14).extractChannel(0).raw().toBuffer()
+  return { soft, hold }
+}
+
+export async function ambientFrames(platePath, regions, frames, fps, cacheRoot) {
+  const st = fs.statSync(platePath)
+  const key = crypto.createHash("sha1").update(JSON.stringify([platePath, st.size, st.mtimeMs, regions, frames, fps, 3])).digest("hex").slice(0, 16)
+  const dir = path.join(cacheRoot, key)
+  const plate = await sharp(platePath).resize(W, H).removeAlpha().raw().toBuffer()
+  const masks = []
+  for (const r of regions) masks.push(await regionMask(r.poly, r.key, plate))
+  // the union box of all regions
+  let x0 = W, y0 = H, x1 = 0, y1 = 0
+  for (const r of regions) for (const [x, y] of r.poly) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+  x0 = Math.max(0, Math.floor(x0) - 4); y0 = Math.max(0, Math.floor(y0) - 4); x1 = Math.min(W, Math.ceil(x1) + 4); y1 = Math.min(H, Math.ceil(y1) + 4)
+  const bw = x1 - x0, bh = y1 - y0
+  const box = { x: x0, y: y0, dir }
+  if (fs.existsSync(path.join(dir, `${String(frames - 1).padStart(4, "0")}.png`))) return box
+  fs.mkdirSync(dir, { recursive: true })
+
+  const at = (x, y, k) => {
+    x = Math.max(0, Math.min(W - 1.001, x)); y = Math.max(0, Math.min(H - 1.001, y))
+    const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, i = (yi * W + xi) * 3 + k
+    return plate[i] * (1 - fx) * (1 - fy) + plate[i + 3] * fx * (1 - fy) + plate[i + W * 3] * (1 - fx) * fy + plate[i + W * 3 + 3] * fx * fy
+  }
+  // per-region, per-pixel fields that do not change over time
+  const fields = regions.map((r, ri) => {
+    const d = { ...DEF[r.kind], ...r }
+    const n1 = noise2(11 + ri), n2 = noise2(23 + ri), n3 = noise2(37 + ri)
+    const vx = new Float32Array(bw * bh), vy = new Float32Array(bw * bh), ph = new Float32Array(bw * bh)
+    const [dx, dy] = r.dir ?? [1, 0], dl = Math.hypot(dx, dy) || 1
+    for (let y = 0; y < bh; y++)
+      for (let x = 0; x < bw; x++) {
+        const X = x + x0, Y = y + y0, i = y * bw + x
+        if (r.kind === "water") { ph[i] = n1(X / 40, Y / 12) * 6.283; continue }
+        const a = (n1(X / d.scale, Y / d.scale) - 0.5) * 2 * d.swirl, sp = d.speed * (0.65 + 0.7 * n2(X / d.scale + 9, Y / d.scale))
+        const c = Math.cos(a), s = Math.sin(a), ux = dx / dl, uy = dy / dl
+        vx[i] = (ux * c - uy * s) * sp; vy[i] = (ux * s + uy * c) * sp
+        ph[i] = n3(X / (d.scale * 1.7), Y / (d.scale * 1.7))
+      }
+    return { d, vx, vy, ph, nG: noise2(51 + ri) }
+  })
+  const out = Buffer.alloc(bw * bh * 4)
+  for (let f = 0; f < frames; f++) {
+    const t = f / fps
+    for (let y = 0; y < bh; y++)
+      for (let x = 0; x < bw; x++) {
+        const X = x + x0, Y = y + y0, p = Y * W + X, i = y * bw + x
+        let c = [plate[p * 3], plate[p * 3 + 1], plate[p * 3 + 2]], alpha = 0
+        for (let ri = 0; ri < regions.length; ri++) {
+          const wgt = masks[ri].soft[p] / 255
+          if (wgt <= 0) continue
+          const hold = cl((masks[ri].hold[p] / 255 - 0.5) * 2.2)
+          const { d, vx, vy, ph, nG } = fields[ri]
+          let s
+          if (regions[ri].kind === "water") {
+            const wob = d.amp * hold * (Math.sin(Y * 0.21 - t * 2.3 + ph[i]) + 0.5 * Math.sin(Y * 0.47 + t * 3.1 + ph[i] * 1.7))
+            s = [0, 1, 2].map((k) => at(X + wob, Y + wob * 0.15, k))
+            const l = (s[0] + s[1] + s[2]) / 3
+            const g = 1 + d.glint * hold * cl((l - 110) / 90) * (nG(X / 26 + t * 0.6, Y / 7 - t * 0.9) - 0.5) * 2
+            s = s.map((v) => Math.min(255, v * g))
+          } else {
+            const T = d.period, p0 = (t / T + ph[i]) % 1, p1 = (p0 + 0.5) % 1
+            const w0 = 1 - Math.abs(2 * p0 - 1)
+            const o0 = (p0 - 0.5) * T * hold, o1 = (p1 - 0.5) * T * hold
+            s = [0, 1, 2].map((k) => at(X - vx[i] * o0, Y - vy[i] * o0, k) * w0 + at(X - vx[i] * o1, Y - vy[i] * o1, k) * (1 - w0))
+          }
+          c = c.map((v, k) => v * (1 - wgt) + s[k] * wgt)
+          alpha = Math.max(alpha, wgt)
+        }
+        out[i * 4] = Math.round(c[0]); out[i * 4 + 1] = Math.round(c[1]); out[i * 4 + 2] = Math.round(c[2]); out[i * 4 + 3] = Math.round(alpha * 255)
+      }
+    await sharp(out, { raw: { width: bw, height: bh, channels: 4 } }).png({ compressionLevel: 1 }).toFile(path.join(dir, `${String(f).padStart(4, "0")}.png`))
+  }
+  return box
+}

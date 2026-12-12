@@ -61,6 +61,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import sharp from "sharp"
 import { waterFrames } from "./gate-water.mjs"
+import { ambientFrames } from "./ambient.mjs"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ART = path.join(ROOT, "sessions", "art")
@@ -337,6 +338,14 @@ const extraInputs = []
 // water = { x, y, cx, cy, r, opacity } (scripts/gate-water.mjs): the gate's event horizon moves like
 // a pool of water - a PNG sequence rendered here, laid over the picture under the subject
 const waterJobs = []
+// ambient = [{ kind, poly, ... }] (scripts/ambient.mjs): clouds, mist, waterfalls and water in the
+// surroundings move a little - a PNG sequence laid over the plate (not on a flickering shot, whose
+// plate is itself animated)
+const ambientJobs = []
+const ambientIn = (c, i, plate) => {
+  ambientJobs.push({ i, job: ambientFrames(path.join(ART, plate), c.ambient, c.frames + 2, FPS, path.join(ROOT, "local", "cache", "ambient")) })
+  return `[AIN:${i}]format=rgba[a${i}];`
+}
 const waterIn = (c, i, stem) => {
   const dir = path.join(tmp, `water${i}`)
   waterJobs.push({ i, dir, job: waterFrames(path.join(ART, stem), c.water, c.frames + 2, FPS, dir) })
@@ -509,6 +518,10 @@ clips.forEach((c, i) => {
       pre.push(`${base}format=gbrp[${lbl}fa];${loopIn("lit", `${lightStem}-lit.webp`)}format=gbrp[${lbl}fb];[${lbl}fa][${lbl}fb]blend=all_expr='A+(B-A)*${f}'[${lbl}fl]`)
       base = `[${lbl}fl]`
     }
+    if (c.ambient && !c.flicker) {
+      pre.push(`${ambientIn(c, i, px ? `${stem}-plate.webp` : c.image)}${base}[a${i}]overlay=x=AX${i}X:y=AY${i}Y:format=auto[${lbl}am]`)
+      base = `[${lbl}am]`
+    }
     if (c.water) {
       pre.push(`${waterIn(c, i, stem)}${base}[w${i}]overlay=x=${Number(c.water.x)}:y=${Number(c.water.y)}:format=auto[${lbl}wt]`)
       base = `[${lbl}wt]`
@@ -566,6 +579,14 @@ for (const i of ringInputs) {
   const idx = inputs.filter((x) => x === "-i").length
   inputs.push("-loop", "1", "-t", clips[i].dur.toFixed(3), "-framerate", String(FPS), "-i", await clips[i].icon.png)
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[RING${i}]`, `[${idx}:v]`)
+}
+
+for (const x of ambientJobs) {
+  const box = await x.job
+  const idx = inputs.filter((v) => v === "-i").length
+  inputs.push("-framerate", String(FPS), "-i", path.join(box.dir, "%04d.png"))
+  for (let k = 0; k < chains.length; k++)
+    chains[k] = chains[k].replace(`[AIN:${x.i}]`, `[${idx}:v]`).replace(`AX${x.i}X`, String(box.x)).replace(`AY${x.i}Y`, String(box.y))
 }
 
 for (const x of waterJobs) {
