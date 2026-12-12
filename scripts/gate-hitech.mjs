@@ -175,7 +175,9 @@ Object.assign(STYLES, {
   louvres:  { ...AN, rim: [0.28, 0.3, 0.34], plate: [0.17, 0.185, 0.215], ecol: BLUE, outer: [RIDGE, { k: "flat", r0: 970, r1: 985, h: 8, m: "rim" },
               { k: "rib", r0: 985, r1: 1058, h: 9, a: -2.5, p: 2.5, w: 0.12, m: "plate" }, { k: "light", r0: 1058, r1: 1068, h: 5, em: 0.35, m: "dark" }, EDGE(1068)] },
 })
-const ST = STYLES[process.env.GATE_STYLE ?? "bronze"]
+const ST = { ...STYLES[process.env.GATE_STYLE ?? "bronze"], ...(process.env.STONE ? JSON.parse(process.env.STONE) : {}) }
+// STONE='{"stone": {grain, crack, pits, chips}, rim, plate, track, dark, spec, patina, pat, metalRims}': the
+// same gate cut in stone: speckled grain, cracks, pitting, chipped edges, no circular brushing
 const CELLS = ST.cells ?? 45, CD = 360 / CELLS
 const ECOL = ST.ecol ?? [1, 0.47, 0.12]
 // the outer ring, tier by tier from the inside out
@@ -313,6 +315,21 @@ for (let j = 0; j < N; j++)
     const br = br0 * (0.8 + 0.34 * wear) * (0.94 + 0.1 * grain)
     // fine scratches along the ring
     const scr = vnoise(r * 0.9 + 37) > 0.93 && vnoise(th * 0.7 + r * 0.05) > 0.6 ? 1.15 : 1
+    let brS = br
+    if (ST.stone && !(ST.metalRims && alb === STEEL)) {
+      const g = ST.stone
+      // speckle and mottling instead of brushing
+      brS = (0.82 + 0.3 * fbm(dx / 40 + 3, dy / 40 + 7)) * (1 + (g.grain ?? 0.15) * (hash2(Math.floor(dx * 1.7), Math.floor(dy * 1.7)) - 0.5) * 2)
+      // cracks: thin ridges of a noise field
+      const cr = 1 - Math.abs(2 * fbm(dx / 70 + 11, dy / 70 + 5) - 1), cw = 0.035 * (g.crack ?? 0.5)
+      if (cr > 1 - cw) { const t = (cr - (1 - cw)) / cw; h -= 2.2 * t; brS *= 1 - 0.45 * t }
+      // pitting
+      const pit = vn2(dx / 2.6 + 17, dy / 2.6 + 3)
+      if (pit > 1 - 0.18 * (g.pits ?? 0.5)) h -= 1.2 * (g.pits ?? 0.5)
+      // chipped edges: raised parts lose bits where a coarse noise says so
+      if (h > 6) h -= (g.chips ?? 0.5) * 3 * ss(0.62, 0.8, fbm(dx / 11 + 1, dy / 11 + 9))
+    }
+    alb = alb.map((v) => (v * brS) / br)
     H[p] = h; WEAR[p] = fbm(dx / 23 + 9, dy / 23 + 4)
     if (ST.crystal) { const c = Math.abs(Math.sin((dx * 0.8 + dy * 0.3) * 0.9 + 3 * fbm(dx / 9, dy / 9))) ; alb = alb.map((v) => v * (0.9 + 0.12 * (c > 0.9 ? 1 : 0))) }
     ALB[p * 3] = alb[0] * br; ALB[p * 3 + 1] = alb[1] * br; ALB[p * 3 + 2] = alb[2] * br
