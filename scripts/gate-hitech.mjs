@@ -75,6 +75,32 @@ if (CUT.w > 0)
       const k = Math.max(0, Math.min(1, lim - t + 0.5))
       buf[(y * 1600 + x) * 4 + 3] = Math.round(buf[(y * 1600 + x) * 4 + 3] * k)
     }
+// the chevron's outer edge round the ring, not a shallow V: in the source it is lower on the lamp
+// than at the ends of the legs. Each ray from the ring's centre is carried up to EDGE.rt (the colour
+// of its last pixels extruded outwards, where one lies lower) and anything beyond EDGE.rt is cut, so the edge is a circle; at 1069.6 (the lamp's own top) the legs lose their last few units and nothing is added.
+// CHEV_EDGE='{"rt":1069.6}' (source units); '{"rt":0}' leaves the edge as it is
+const EDGE_ = { rt: 1069.6, ...JSON.parse(process.env.CHEV_EDGE ?? "{}") }
+if (EDGE_.rt > 0) {
+  const topAt = new Float32Array(1400) // by |angle| in 1/20 degree
+  const polar = (x, y) => { const dx = x + 0.5 - CX, dy = y + 0.5 - CY, r = Math.hypot(dx, dy); let ph = (Math.atan2(dx, -dy) * 180) / Math.PI - (C + AX); ph = ((ph + 540) % 360) - 180; return [r, ph] }
+  for (let y = 330; y < 620; y++) for (let x = 215; x < 480; x++) if (chevF[(y * 1600 + x) * 4 + 3] > 128) { const [r, ph] = polar(x, y), b = Math.round(Math.abs(ph) * 20); if (b < 1400 && r > topAt[b]) topAt[b] = r }
+  for (let b = 1; b < 1399; b++) if (!topAt[b]) topAt[b] = Math.max(topAt[b - 1], topAt[b + 1]) // gaps between bins
+  const smp = (buf, x, y) => { const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, o = []; for (let k = 0; k < 4; k++) { const q = (y0 * 1600 + x0) * 4 + k; o.push(buf[q] * (1 - fx) * (1 - fy) + buf[q + 4] * fx * (1 - fy) + buf[q + 6400] * (1 - fx) * fy + buf[q + 6404] * fx * fy) } return o }
+  for (const buf of new Set([chev, chevF])) {
+    const orig = Buffer.from(buf)
+    for (let y = 330; y < 620; y++) for (let x = 215; x < 480; x++) {
+      const [r, ph] = polar(x, y), b = Math.round(Math.abs(ph) * 20), o = (y * 1600 + x) * 4
+      if (b >= 1400 || !topAt[b] || topAt[b] > 1090 || Math.abs(ph) > 12) continue
+      if (r > topAt[b] - 1 && r <= EDGE_.rt + 1) {
+        // carried up from just under the old edge, along the same ray
+        const pa = ((C + AX + ph) * Math.PI) / 180, rr = topAt[b] - 2.5, c = smp(orig, CX + rr * Math.sin(pa) - 0.5, CY - rr * Math.cos(pa) - 0.5)
+        const k = Math.max(0, Math.min(1, r - (topAt[b] - 1))) // soft start
+        for (let q = 0; q < 4; q++) buf[o + q] = Math.round(orig[o + q] * (1 - k) + c[q] * k)
+      }
+      if (r > EDGE_.rt) buf[o + 3] = Math.round(buf[o + 3] * Math.max(0, Math.min(1, EDGE_.rt + 0.5 - r)))
+    }
+  }
+}
 const srcL = (buf, r, phi) => { const pa = ((C + AX + phi) * Math.PI) / 180; return layerA(buf, CX + r * Math.sin(pa) - 0.5, CY - r * Math.cos(pa) - 0.5) }
 // its footprint: half width (units) at each radius, and where its lamp is
 const CHW = new Float32Array(1200)
