@@ -342,36 +342,33 @@ for (let j = 0; j < N; j++)
       // chipped edges: raised parts lose bits where a coarse noise says so
       if (dmg && h > 6) h -= (g.chips ?? 0.5) * 3 * ss(0.62, 0.8, fbm(dx / 11 + 1, dy / 11 + 9))
     }
-    // the marks of time (STONE.marks, 0..1; on the outer ring, faint on the lips, none in the track)
-    if (ST.stone && ST.stone.marks) {
-      const M = ST.stone.marks * (r >= 958 ? 1 : r < 841 ? 0.35 : 0)
-      if (M > 0) {
-        let tint = [1, 1, 1]
-        // water run down the face: narrow streaks, long top to bottom, only where a patch says so
-        const streak = ss(0.55, 0.85, vn2(dx / 5 + 31, dy / 140 + 3)) * ss(0.45, 0.65, fbm(dx / 80 + 5, dy / 200 + 9))
-        tint = tint.map((v) => v * (1 - 0.32 * M * streak))
-        // mineral stains: dark blotches and pale lime deposits
-        const st = fbm(dx / 48 + 41, dy / 48 + 12)
-        tint = tint.map((v) => v * (1 - 0.28 * M * ss(0.6, 0.78, st)))
-        const lime = ss(0.66, 0.82, fbm(dx / 30 + 7, dy / 30 + 51))
-        tint = tint.map((v, k) => v * (1 + 0.35 * M * lime * [1, 1, 0.92][k]))
-        // rust bloom from the metal: warm brown below bolts and seams
-        const rust = ss(0.7, 0.86, fbm(dx / 26 + 61, dy / 26 + 23)) * M
-        tint = [tint[0] * (1 + 0.32 * rust), tint[1] * (1 + 0.08 * rust), tint[2] * (1 - 0.18 * rust)]
-        // soot round the chevrons, where the energy came out
-        const phi = ((((th + 20) % 40) + 40) % 40) - 20, dch = Math.hypot((phi * Math.PI * r) / 180, r - 1030)
-        tint = tint.map((v) => v * (1 - 0.35 * M * Math.exp(-((dch / 170) ** 2)) * (0.6 + 0.4 * fbm(dx / 15, dy / 15))))
-        // gouges: short scratches here and there
-        const gq = vn2(dx / 1.2 + 77, dy / 18 + 5) * ss(0.72, 0.8, fbm(dx / 40 + 91, dy / 40 + 3))
-        if (gq > 0.82 && r >= 958) { h -= 0.9; tint = tint.map((v) => v * 0.8) }
-        alb = alb.map((v, k) => v * Math.max(0.3, tint[k]))
+    // use, not dirt (STONE.wear2, 0..1): random nicks and notches, and some surfaces rougher than
+    // others; on the outer ring fully, in the symbol track and on the lips lightly (still clean-cut)
+    let rough = 1
+    if (ST.stone && ST.stone.wear2) {
+      const Wk = ST.stone.wear2 * (r >= 958 ? 1 : 0.45)
+      // where it is rough and where smooth
+      const R = ss(0.35, 0.7, fbm(dx / 95 + 33, dy / 95 + 71))
+      h += Wk * R * 1.1 * (vn2(dx / 1.6 + 5, dy / 1.6 + 9) - 0.5)
+      brS *= 1 + Wk * R * 0.12 * (vn2(dx / 0.9 + 2, dy / 0.9 + 4) - 0.5)
+      rough = 1 - 0.55 * Wk * R + 0.25 * Wk * (1 - R)
+      // nicks: in a grid of cells, some cells hold a short notch at a random angle, length and depth
+      const CS = 16, ci = Math.floor(dx / CS), cj = Math.floor(dy / CS)
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const a = ci + ox, b = cj + oy, hh = hash2(a * 1.31 + 7, b * 2.17 + 3)
+        if (hh > 0.3 * Wk * (0.5 + R)) continue
+        const cxn = (a + hash2(a + 0.5, b + 9.1)) * CS, cyn = (b + hash2(a + 4.2, b + 0.7)) * CS
+        const an = hash2(a + 2.9, b + 5.3) * Math.PI, L = 3 + 10 * hash2(a + 8.1, b + 1.9), dep = 0.6 + 2.2 * hash2(a + 3.3, b + 6.6)
+        const ux = Math.cos(an), uy = Math.sin(an), qx = dx - cxn, qy = dy - cyn
+        const along = qx * ux + qy * uy, across = Math.abs(-qx * uy + qy * ux)
+        if (Math.abs(along) < L && across < 1.4) { const t = (1 - across / 1.4) * (1 - (Math.abs(along) / L) ** 4); h -= dep * t; brS *= 1 - 0.12 * t }
       }
     }
     alb = alb.map((v) => (v * brS) / br)
     H[p] = h; WEAR[p] = fbm(dx / 23 + 9, dy / 23 + 4)
     if (ST.crystal) { const c = Math.abs(Math.sin((dx * 0.8 + dy * 0.3) * 0.9 + 3 * fbm(dx / 9, dy / 9))) ; alb = alb.map((v) => v * (0.9 + 0.12 * (c > 0.9 ? 1 : 0))) }
     ALB[p * 3] = alb[0] * br; ALB[p * 3 + 1] = alb[1] * br; ALB[p * 3 + 2] = alb[2] * br
-    SPEC[p] = ST.spec * sp * (0.7 + 0.35 * vnoise(r * 4.7)) * (0.75 + 0.5 * wear) * scr; SHIN[p] = sh; EMI[p] = em
+    SPEC[p] = rough * ST.spec * sp * (0.7 + 0.35 * vnoise(r * 4.7)) * (0.75 + 0.5 * wear) * scr; SHIN[p] = sh; EMI[p] = em
     if (ecol) { EMC[p * 3] = ecol[0]; EMC[p * 3 + 1] = ecol[1]; EMC[p * 3 + 2] = ecol[2] }
   }
 

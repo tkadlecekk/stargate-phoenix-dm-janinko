@@ -5,6 +5,6 @@
 #   scripts/gate-final.sh [out.png]   (default local/endgate/full-gate.png)
 cd "$(dirname "$0")/.."
 GATE_STYLE=sg1heavy \
-STONE='{"rim":[0.3,0.31,0.33],"plate":[0.21,0.22,0.24],"track":[0.11,0.115,0.125],"dark":[0.15,0.155,0.17],"spec":0.4,"patina":[0.05,0.05,0.06],"pat":0.4,"stone":{"grain":0.08,"crack":0.6,"pits":0.3,"chips":0.4,"marks":1.8}}' \
+STONE='{"rim":[0.3,0.31,0.33],"plate":[0.21,0.22,0.24],"track":[0.11,0.115,0.125],"dark":[0.15,0.155,0.17],"spec":0.4,"patina":[0.05,0.05,0.06],"pat":0.4,"stone":{"grain":0.08,"crack":0.6,"pits":0.3,"chips":0.4,"wear2":1}}' \
 CHEV='{"match":0.85,"shadow":1,"scale":1.1}' CHEV3='{"cz":12,"align":"tier"}' \
 exec node scripts/gate-hitech.mjs local/glyphs/glyphs45.png "${1:-local/endgate/full-gate.png}" 2200
