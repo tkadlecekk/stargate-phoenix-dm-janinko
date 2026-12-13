@@ -40,15 +40,34 @@ function noise2(seed) {
   }
 }
 
-async function regionMask(poly, key, plate, circles = []) {
+async function regionMask(poly, key, plate, circles = [], exclude = []) {
   const pts = poly.map(([x, y]) => `${x},${y}`).join(" ")
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><polygon points="${pts}" fill="#fff"/></svg>`
   let m = await sharp(Buffer.from(svg)).extractChannel(0).raw().toBuffer()
-  if (key === "bright") {
+  const keys = Array.isArray(key) ? key : [key]
+  // exclude: polygons that stay exactly still (e.g. a galaxy seen through the vapour), soft-edged
+  if (exclude.length) {
+    const ex = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${exclude.map((q) => `<polygon points="${q.map(([x, y]) => `${x},${y}`).join(" ")}" fill="#fff"/>`).join("")}</svg>`
+    const e = await sharp(Buffer.from(ex)).extractChannel(0).blur(10).raw().toBuffer()
+    m = Buffer.from(m)
+    for (let i = 0; i < W * H; i++) m[i] = Math.round(m[i] * (1 - e[i] / 255))
+  }
+  // notstars: the stars (points brighter than what is round them) stay where they are
+  if (keys.includes("notstars")) {
+    const L = Buffer.alloc(W * H)
+    for (let i = 0; i < W * H; i++) L[i] = (plate[i * 3] + plate[i * 3 + 1] + plate[i * 3 + 2]) / 3
+    const Lb = await sharp(L, { raw: { width: W, height: H, channels: 1 } }).blur(4).extractChannel(0).raw().toBuffer()
+    const st = Buffer.alloc(W * H)
+    for (let i = 0; i < W * H; i++) st[i] = L[i] - Lb[i] > 22 ? 255 : 0
+    const sd = await sharp(st, { raw: { width: W, height: H, channels: 1 } }).dilate(2).blur(1.5).extractChannel(0).raw().toBuffer()
+    m = Buffer.from(m)
+    for (let i = 0; i < W * H; i++) m[i] = Math.round(m[i] * (1 - sd[i] / 255))
+  }
+  if (keys.includes("bright")) {
     m = Buffer.from(m)
     for (let i = 0; i < W * H; i++) { const l = (plate[i * 3] + plate[i * 3 + 1] + plate[i * 3 + 2]) / 3; m[i] = Math.round(m[i] * cl((l - 120) / 50)) }
   }
-  if (key === "notfire") {
+  if (keys.includes("notfire")) {
     const f = Buffer.alloc(W * H)
     for (let i = 0; i < W * H; i++) {
       const R = plate[i * 3], G = plate[i * 3 + 1], B = plate[i * 3 + 2]
@@ -114,7 +133,7 @@ export async function ambientFrames(platePath, regions, frames, fps, cacheRoot, 
   const dir = path.join(cacheRoot, key)
   const plate = await sharp(platePath).resize(W, H).removeAlpha().raw().toBuffer()
   const masks = []
-  for (const r of regions) masks.push(await regionMask(r.poly, r.key, plate, circles))
+  for (const r of regions) masks.push(await regionMask(r.poly, r.key, plate, circles, r.exclude ?? []))
   // sharp cloud styles sample a sky continued behind the gate and the subject
   const subj = opts.subject ? await sharp(opts.subject).resize(W, H).extractChannel(0).raw().toBuffer() : null
   const skies = regions.map((r, ri) => {

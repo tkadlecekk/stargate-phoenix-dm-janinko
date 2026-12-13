@@ -113,7 +113,10 @@ const CHEVRON = (t, r) => {
 // ---- a bracket the original chevron is welded on (CHEV3='{...}'): drawn in the gate's metal, behind
 // the chevron, following its V with a margin, wings along the ring's edge (in units of the opening's
 // chevron, scaled with it about its lamp)
-const BR = process.env.CHEV3 && !process.env.CHEV3_OFF ? { k: 1.1, m: 12, wings: 30, slats: "h", bolts: 1, weld: 1, step: 0, cz: 9, notch: 0, align: "edge", wingH: 34, top: 1084, ...JSON.parse(process.env.CHEV3) } : null
+// CHEV4='{...}': the chevron seated in the outer ring without a bracket (pocket, collar, keystone,
+// land, lip, plinth, steps, frame grooves, bolts, cz = the gap the blocks leave for it)
+const SK = process.env.CHEV4 ? JSON.parse(process.env.CHEV4) : null
+const BR = process.env.CHEV3 && !process.env.CHEV3_OFF && !SK ? { k: 1.1, m: 12, wings: 30, slats: "h", bolts: 1, weld: 1, step: 0, cz: 9, notch: 0, align: "edge", wingH: 34, top: 1084, ...JSON.parse(process.env.CHEV3) } : null
 // how far inside the bracket a point is (real units; negative outside)
 const brD = (t, r) => {
   const k = BR.k, rr = 1024 + (r - 1024) / k, tt = Math.abs(t) / k
@@ -201,7 +204,7 @@ const OUTER = (r, th, arc) => {
   if (T.k === "light") { q.h = T.h - 2 * ss(T.r0 + 2, T.r0, r) * 0 ; q.em = T.em * Math.exp(-(((r - (T.r0 + T.r1) / 2) / ((T.r1 - T.r0) / 5)) ** 2)) }
   if (T.k === "blocks") {
     q.h = T.h - chamfer(1.5)
-    const ph = ((th % 40) + 40) % 40, cz = BR ? BR.cz : 9, len = (40 - 2 * cz) / T.n
+    const ph = ((th % 40) + 40) % 40, cz = SK && SK.cz ? SK.cz : BR ? BR.cz : 9, len = (40 - 2 * cz) / T.n
     for (let b = 0; b < T.n; b++) {
       const half = (len - T.gap) / 2 - T.taper * u, c = cz + len * (b + 0.5)
       const ed = Math.min(arc(half - Math.abs(ph - c)), (r - T.r0 - 2), (T.r1 - 2 - r))
@@ -213,6 +216,50 @@ const OUTER = (r, th, arc) => {
   if (T.k === "panels") {
     const sd = arc(angDist(th, T.p, T.off)), idx = Math.floor((((th - T.off) / T.p) % 1e4 + 1e4))
     q.h = T.h + (T.alt && idx % 2 ? T.alt : 0) + (T.dome ? T.dome * Math.sin(Math.PI * u) : 0) - 5 * ss(3, 0.8, sd) - chamfer(2)
+  }
+  if (SK) {
+    // CHEV4: how the chevron is seated in the outer ring (no wings). e = distance outside the
+    // chevron's outline (negative inside it), phi = degrees from the nearest chevron's axis
+    const phi = ((((th + 20) % 40) + 40) % 40) - 20, aphi = Math.abs(phi), at = arc(aphi)
+    const ri = Math.round(cl(lampR + (r - lampR) / CH.scale, 850, 1099)), hw = CHW[ri] * CH.scale
+    const tipR = lampR - (lampR - 945) * CH.scale
+    const e = hw > 0 ? (at - hw) * 0.74 : Math.hypot(at, Math.max(0, tipR - r))
+    const prof = (lo, hi, x) => ss(lo, lo + 1.5, x) * ss(hi, hi - 1.5, x) // 0..1 inside [lo, hi], chamfered
+    if (SK.plinth) { // a trapezoid plinth under the chevron, radial sides, from r0 out to the rim
+      const P = SK.plinth, u = cl((r - P.r0) / (1084 - P.r0)), half = arc(P.a0 + (P.a1 - P.a0) * u)
+      const k = prof(-half, half, at * Math.sign(phi || 1)) * prof(P.r0, 1084, r)
+      if (k > 0) { q.h = q.h * (1 - k) + P.h * k; if (k > 0.5) q.m = P.m ?? "plate" }
+    }
+    if (SK.keystone) { // the block under the chevron is one wedge (an arch's keystone)
+      const K = SK.keystone, kr0 = K.r0 ?? 1030
+      if (r >= kr0 && r < 1080) {
+        const ed = Math.min(arc(K.a - aphi), r - kr0 - 1.5, 1080 - 1.5 - r)
+        if (aphi < K.a + 1.2) { q.h = ed > 0 ? 8 + (K.h ?? 9) * ss(0, 3, ed) : 6; q.m = ed > 0 ? "plate" : "dark" }
+      }
+    }
+    if (SK.land) { // the ribs and blocks give way to a smooth band under the chevron
+      const L = SK.land, k = ss(L.a + 0.8, L.a, aphi) * ss(L.r0 ?? 970, (L.r0 ?? 970) + 2, r) * ss(1080, 1078, r)
+      if (k > 0) { q.h = q.h * (1 - k) + L.h * k; if (k > 0.5) q.m = L.m ?? "plate" }
+    }
+    if (SK.lip) { // the outer rim swells over the chevron's head
+      const Lp = SK.lip, k = ss(Lp.a, Lp.a * 0.6, aphi) * ss(1062, 1074, r)
+      q.h += Lp.h * k * Math.sin(Math.PI * cl((r - 1060) / 26))
+    }
+    if (SK.collar) { // a raised rim round the outline
+      const C = SK.collar, x = e - C.m
+      if (x > 0 && x < C.w && r > 958) { q.h = Math.max(q.h, C.h + 2 * Math.sin((Math.PI * x) / C.w)); q.m = "rim" }
+    }
+    for (const st of SK.steps ?? []) if (e < st.m && r > 958) { const k = ss(st.m, st.m - 1.5, e); q.h = q.h * (1 - k) + st.h * k; q.m = st.mat ?? "plate" }
+    if (SK.pocket) { // a recess fitted to the outline: the chevron sits in it
+      const Pk = SK.pocket
+      if (e < Pk.m && r > 958) { const k = ss(Pk.m, Pk.m - (Pk.wall ?? 2.5), e); q.h = q.h * (1 - k) + Pk.f * k; if (k > 0.5) q.m = Pk.mat ?? "dark" }
+    }
+    for (const fr of SK.frame ?? []) if (r > 960) q.h -= fr.d * ss(fr.w, fr.w * 0.4, Math.abs(e - fr.m))
+    if (SK.bolts) for (const rb of SK.bolts.r) {
+      const ri2 = Math.round(cl(lampR + (rb - lampR) / CH.scale, 850, 1099)), bt = CHW[ri2] * CH.scale + SK.bolts.m / 0.74
+      const qd = Math.hypot(at - bt, r - rb)
+      if (qd < 4.5) { q.h += 2.5 * Math.sqrt(1 - (qd / 4.5) ** 2); q.m = "rim" }
+    }
   }
   if (CH.mount) {
     // a housing the chevron sits in: its footprint plus a margin, raised (or cut in when negative)

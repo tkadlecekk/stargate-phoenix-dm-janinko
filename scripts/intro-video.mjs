@@ -496,8 +496,8 @@ clips.forEach((c, i) => {
     let draw = ""
     if (c.name) {
       const left = sides.get(c.name)
-      // name tag, no panel: the big name above a small spaced orange title, a slanted orange
-      // slash beside them; a soft dark shadow keeps both readable on any picture. It is there
+      // name tag, no panel: the big name just above a small spaced orange title, the two as one block
+      // centred on the height of a slanted orange slash beside them; a soft dark shadow keeps both readable on any picture. It is there
       // from the first frame of the shot (it lands with the hard cut to a new character).
       const name = txt(`n${i}.txt`, String(c.label ?? c.name).toUpperCase())
       const title = (tl.titles ?? {})[c.name]
@@ -506,9 +506,9 @@ clips.forEach((c, i) => {
       draw =
         `,drawtext=fontfile='${bold}':text='/':fontsize=118:fontcolor=0xff8a2a:${shade}:x=${left ? 52 : "w-tw-52"}:y=h-152` +
         (title
-          ? `,drawtext=fontfile='${medium}':textfile='${txt(`t${i}.txt`, String(title).toUpperCase().split("").join("\u2009"))}':fontsize=24:fontcolor=0xff8a2a:${shade}:x=${ink(116)}:y=h-74`
+          ? `,drawtext=fontfile='${medium}':textfile='${txt(`t${i}.txt`, String(title).toUpperCase().split("").join("\u2009"))}':fontsize=24:fontcolor=0xff8a2a:${shade}:x=${ink(116)}:y=h-84`
           : "") +
-        `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=66:fontcolor=white:${shade}:x=${ink(114)}:y=h-150`
+        `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=66:fontcolor=white:${shade}:x=${ink(114)}:y=h-143`
     }
     // parallax = { anchor, grow }: the picture split by scripts/parallax-layers.mjs into its
     // surroundings (<image>-plate.webp) and the subject (<image>-fg.png); the subject grows by
