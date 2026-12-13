@@ -32,6 +32,7 @@
 //                       dial = { image, x, y, speed, stop, restart }: a turning layer (the gate's
 //                       symbol track); stop = { at, ease } brakes to a halt by `at` over `ease` s,
 //                       restart = { at, ease, speed } speeds up again to `speed` (degrees/s),
+//                       over = a picture-sized still layer laid over the turning track,
 //                       chevron = { x, y, bed, plate, image, lamp, outward, open, light }: layers in
 //                       one box at x, y: bed (under the chevron), plate (fixed), image (the lock, lifted along
 //                       outward [dx, dy] by open = { at, up, hold, down, dist } and dropped back),
@@ -61,6 +62,8 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import sharp from "sharp"
 import { waterFrames } from "./gate-water.mjs"
+import { ambientFrames } from "./ambient.mjs"
+import { rainTiles } from "./rain.mjs"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ART = path.join(ROOT, "sessions", "art")
@@ -91,6 +94,14 @@ const outFile = valueOf("--out")
 
 // ── timeline ────────────────────────────────────────────────────────────────
 const tl = JSON.parse(fs.readFileSync(TIMELINE, "utf8"))
+// --until S: only the first S seconds, without the prefix clip (a short test, e.g. of the memory use)
+if (valueOf("--until")) {
+  const u = Number(valueOf("--until"))
+  tl.end = Math.min(Number(tl.end), u)
+  tl.shots = (tl.shots ?? []).filter((x) => Number(x.at) < u)
+  if (Array.isArray(tl.titles)) tl.titles = tl.titles.filter((x) => Number(x.at ?? x.start ?? 0) < u)
+  delete tl.prefix
+}
 const shots = tl.shots ?? []
 const FADE = Number(tl.fade ?? 0.4)
 const FPS = Number(tl.fps ?? 30)
@@ -337,9 +348,21 @@ const extraInputs = []
 // water = { x, y, cx, cy, r, opacity } (scripts/gate-water.mjs): the gate's event horizon moves like
 // a pool of water - a PNG sequence rendered here, laid over the picture under the subject
 const waterJobs = []
+// ambient = [{ kind, poly, ... }] (scripts/ambient.mjs): clouds, mist, waterfalls and water in the
+// surroundings move a little - a PNG sequence laid over the plate (not on a flickering shot, whose
+// plate is itself animated)
+const ambientJobs = []
+const ambientIn = (c, i, plate) => {
+  // the gate (if the shot has one) is never moved, and the sky is continued behind it and the subject
+  const circles = c.water ? [[c.water.x + c.water.cx, c.water.y + c.water.cy, (c.water.r * 1084) / 806 + 10]] : []
+  const subj = path.join(ART, c.image.replace(/\.[^.]+$/, "") + "-mask.png")
+  const opts = { circles, subject: c.parallax && fs.existsSync(subj) ? subj : undefined }
+  ambientJobs.push({ i, job: () => ambientFrames(path.join(ART, plate), c.ambient, c.frames + 2, FPS, path.join(ROOT, ".work", "cache", "ambient"), opts) })
+  return `[AIN:${i}]format=rgba[a${i}];`
+}
 const waterIn = (c, i, stem) => {
   const dir = path.join(tmp, `water${i}`)
-  waterJobs.push({ i, dir, job: waterFrames(path.join(ART, stem), c.water, c.frames + 2, FPS, dir) })
+  waterJobs.push({ i, dir, job: () => waterFrames(path.join(ART, stem), c.water, c.frames + 2, FPS, dir) })
   return `[WIN:${i}]format=rgba[w${i}];`
 }
 // the dial's angle in degrees at time t: constant speed, optionally braking to a halt and later
@@ -360,6 +383,10 @@ function dialTravel(d) {
   }
   return `if(lt(t,${t1}),${v0}*t,if(lt(t,${t2}),${v0 * t1}+${v0}*((t-${t1})-(t-${t1})*(t-${t1})/${2 * D}),${rest}))`
 }
+// rain = { angle?, density?, opacity?, tint? } (scripts/rain.mjs): sheets of streaks scrolled over
+// the finished picture of a shot, in front of everything
+for (const [i, c] of clips.entries()) if (c.rain) c.rainSheets = await rainTiles(c.rain, path.join(tmp, `rain${i}`))
+
 clips.forEach((c, i) => {
   const frames = c.frames
   const lbl = `c${i}`
@@ -398,6 +425,12 @@ clips.forEach((c, i) => {
           `${src}[dial${i}]overlay=x=${Number(c.dial.x)}:y=${Number(c.dial.y)}:format=auto[base${i}]`,
       )
       src = `[base${i}]`
+      // over: a still picture-sized layer laid over the turning track (what of the gate's fixed parts
+      // reaches into the track: the chevrons' tips)
+      if (c.dial.over) {
+        chains.push(`${extra("over", c.dial.over)}format=rgba[over${i}];${src}[over${i}]overlay=x=0:y=0:format=auto[overd${i}]`)
+        src = `[overd${i}]`
+      }
     }
     if (ch) {
       // the chevron's travel, 0 (seated) .. 1 (open): heavy parts - each move gathers speed and
@@ -463,8 +496,8 @@ clips.forEach((c, i) => {
     let draw = ""
     if (c.name) {
       const left = sides.get(c.name)
-      // name tag, no panel: the big name above a small spaced orange title, a slanted orange
-      // slash beside them; a soft dark shadow keeps both readable on any picture. It is there
+      // name tag, no panel: the big name just above a small spaced orange title, the two as one block
+      // centred on the height of a slanted orange slash beside them; a soft dark shadow keeps both readable on any picture. It is there
       // from the first frame of the shot (it lands with the hard cut to a new character).
       const name = txt(`n${i}.txt`, String(c.label ?? c.name).toUpperCase())
       const title = (tl.titles ?? {})[c.name]
@@ -473,9 +506,9 @@ clips.forEach((c, i) => {
       draw =
         `,drawtext=fontfile='${bold}':text='/':fontsize=118:fontcolor=0xff8a2a:${shade}:x=${left ? 52 : "w-tw-52"}:y=h-152` +
         (title
-          ? `,drawtext=fontfile='${medium}':textfile='${txt(`t${i}.txt`, String(title).toUpperCase().split("").join("\u2009"))}':fontsize=24:fontcolor=0xff8a2a:${shade}:x=${ink(116)}:y=h-74`
+          ? `,drawtext=fontfile='${medium}':textfile='${txt(`t${i}.txt`, String(title).toUpperCase().split("").join("\u2009"))}':fontsize=24:fontcolor=0xff8a2a:${shade}:x=${ink(116)}:y=h-84`
           : "") +
-        `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=66:fontcolor=white:${shade}:x=${ink(114)}:y=h-150`
+        `,drawtext=fontfile='${bold}':textfile='${name}':fontsize=66:fontcolor=white:${shade}:x=${ink(114)}:y=h-143`
     }
     // parallax = { anchor, grow }: the picture split by scripts/parallax-layers.mjs into its
     // surroundings (<image>-plate.webp) and the subject (<image>-fg.png); the subject grows by
@@ -509,6 +542,10 @@ clips.forEach((c, i) => {
       pre.push(`${base}format=gbrp[${lbl}fa];${loopIn("lit", `${lightStem}-lit.webp`)}format=gbrp[${lbl}fb];[${lbl}fa][${lbl}fb]blend=all_expr='A+(B-A)*${f}'[${lbl}fl]`)
       base = `[${lbl}fl]`
     }
+    if (c.ambient && !c.flicker) {
+      pre.push(`${ambientIn(c, i, px ? `${stem}-plate.webp` : c.image)}${base}[a${i}]overlay=x=AX${i}X:y=AY${i}Y:format=auto[${lbl}am]`)
+      base = `[${lbl}am]`
+    }
     if (c.water) {
       pre.push(`${waterIn(c, i, stem)}${base}[w${i}]overlay=x=${Number(c.water.x)}:y=${Number(c.water.y)}:format=auto[${lbl}wt]`)
       base = `[${lbl}wt]`
@@ -531,6 +568,12 @@ clips.forEach((c, i) => {
         g += `;${loopIn("near", `${stem}-near.png`)}format=rgba,${glide(move, frames, px.near)}format=yuva444p[${lbl}nr];${cur}[${lbl}nr]overlay=format=auto[${lbl}nd]`
         cur = `[${lbl}nd]`
       }
+      for (const [k, sh] of (c.rainSheets ?? []).entries()) {
+        const vx = (sh.vx * W) / 1600, vy = (sh.vy * H) / 900
+        g += `;${loopIn(`rain${k}_`, path.relative(ART, sh.file))}format=rgba,scale=${2 * W}:${2 * H}[${lbl}rn${k}];` +
+          `${cur}[${lbl}rn${k}]overlay=x='-${W}+mod(t*${vx.toFixed(2)}+${W * 1000},${W})':y='-${H}+mod(t*${vy.toFixed(2)},${H})':format=auto[${lbl}rd${k}]`
+        cur = `[${lbl}rd${k}]`
+      }
       chains.push(`${g};${cur}${tail}`)
     } else chains.push(`${pre.length ? pre.join(";") + ";" : ""}${base}${glide(move, frames)}${tail}`)
     if (c.flash) chains.push(flashOver(`${lbl}nf`, lbl, c))
@@ -544,7 +587,17 @@ clips.forEach((c, i) => {
       : { from: appear, fd: Number(c.titleFade ?? 1.0), png: titlePng(c.title ?? "STARGATE PHOENIX", i, Number(c.titleSize ?? 68)), x: "(W-w)/2", y: `H*${c.titleY ?? 0.72}-h/2` }
     if (c.image) inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (c.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, c.image))
     else inputs.push("-f", "lavfi", "-t", (c.dur + 2 / FPS).toFixed(3), "-i", `color=c=0x04070d:s=${W}x${H}:r=${FPS}`)
-    const tw = c.water ? `${waterIn(c, i, c.image.replace(/\.[^.]+$/, ""))}[${i}:v][w${i}]overlay=x=${Number(c.water.x)}:y=${Number(c.water.y)}:format=auto[${lbl}wt];[${lbl}wt]` : `[${i}:v]`
+    // the closing picture's own motion: its surroundings (ambient), then the gate's water
+    let tw = "", tb = `[${i}:v]`
+    if (c.ambient) {
+      tw += `${ambientIn(c, i, c.image)}${tb}[a${i}]overlay=x=AX${i}X:y=AY${i}Y:format=auto[${lbl}am];`
+      tb = `[${lbl}am]`
+    }
+    if (c.water) {
+      tw += `${waterIn(c, i, c.image.replace(/\.[^.]+$/, ""))}${tb}[w${i}]overlay=x=${Number(c.water.x)}:y=${Number(c.water.y)}:format=auto[${lbl}wt];`
+      tb = `[${lbl}wt]`
+    }
+    tw += tb
     chains.push(
       `${tw}${c.image ? glide({ zoomFrom: 1.0, zoomTo: 1.08, ...c }, frames) : ""}format=yuv420p` +
         `,trim=end_frame=${frames},setpts=PTS-STARTPTS,settb=1/${FPS}[${c.flash ? `${lbl}nf` : `${lbl}pre`}]`,
@@ -568,8 +621,17 @@ for (const i of ringInputs) {
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[RING${i}]`, `[${idx}:v]`)
 }
 
+// one shot at a time, so the frames of every shot are never in memory together
+for (const x of ambientJobs) {
+  const box = await x.job()
+  const idx = inputs.filter((v) => v === "-i").length
+  inputs.push("-framerate", String(FPS), "-i", path.join(box.dir, "%04d.png"))
+  for (let k = 0; k < chains.length; k++)
+    chains[k] = chains[k].replace(`[AIN:${x.i}]`, `[${idx}:v]`).replace(`AX${x.i}X`, String(box.x)).replace(`AY${x.i}Y`, String(box.y))
+}
+
 for (const x of waterJobs) {
-  await x.job
+  await x.job()
   const idx = inputs.filter((v) => v === "-i").length
   inputs.push("-framerate", String(FPS), "-i", path.join(x.dir, "%04d.png"))
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[WIN:${x.i}]`, `[${idx}:v]`)
@@ -579,6 +641,49 @@ for (const x of extraInputs) {
   const idx = inputs.filter((v) => v === "-i").length
   inputs.push("-loop", "1", "-framerate", String(FPS), "-t", (x.dur + 2 / FPS).toFixed(3), "-i", path.join(ART, x.image))
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[XIN:${x.tag}]`, `[${idx}:v]`)
+}
+
+// render shot by shot: each shot's part of the graph (the chains its picture depends on) is encoded
+// on its own into a near-lossless intermediate, so the frames and layers of only one shot are ever
+// in memory; the join below then works on those files alone
+{
+  const segs = chains.join(";").split(";").filter(Boolean)
+  const producer = new Map()
+  const labelsAt = (seg, end) => { const m = end ? seg.match(/(\[[^\]]+\])+$/) : seg.match(/^(\[[^\]]+\])+/); return m ? m[0].slice(1, -1).split("][") : [] }
+  segs.forEach((seg, k) => { for (const l of labelsAt(seg, true)) producer.set(l, k) })
+  const clipFiles = []
+  for (let i = 0; i < clips.length; i++) {
+    const need = new Set(), todo = [`c${i}`]
+    while (todo.length) {
+      const l = todo.pop()
+      if (/^\d+:[va]$/.test(l) || !producer.has(l)) continue
+      const k = producer.get(l)
+      if (need.has(k)) continue
+      need.add(k)
+      todo.push(...labelsAt(segs[k], false))
+    }
+    const graph = path.join(tmp, `graph-c${i}.txt`)
+    fs.writeFileSync(graph, [...need].sort((x, y) => x - y).map((k) => segs[k]).join(";"))
+    const f = path.join(tmp, `clip${i}.mp4`)
+    process.stdout.write(`  shot ${i + 1}/${clips.length}\r`)
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-filter_complex_threads", "1", "-filter_threads", "1",
+      ...inputs,
+      "-filter_complex_script", graph,
+      "-map", `[c${i}]`, "-an",
+      "-threads", process.env.RENDER_THREADS ?? "2",
+      "-c:v", "libx264", "-preset", fast ? "ultrafast" : "veryfast", "-crf", fast ? "18" : "8", "-pix_fmt", "yuv420p",
+      f,
+    ], { stdio: "inherit" })
+    clipFiles.push(f)
+  }
+  inputs.length = 0
+  chains.length = 0
+  clipFiles.forEach((f, i) => {
+    inputs.push("-i", f)
+    chains.push(`[${i}:v]fps=${FPS},format=yuv420p,setpts=PTS-STARTPTS,settb=1/${FPS}[c${i}]`)
+  })
 }
 
 // join on the absolute timeline: after each step the stream is exactly as long as the next `at`
@@ -594,20 +699,34 @@ for (let i = 1; i < clips.length; i++) {
 }
 if (tl.logo) {
   // campaign logo in a corner, like a TV channel bug: on every picture between the opening
-  // (which carries the wordmark) and the closing title (which is the phoenix gate itself)
+  // (which carries the wordmark) and the closing title (which is the phoenix gate itself).
+  // A shot can move it with `logo`: "tl" | "tr" (default) | "bl" | "br" | false (not shown), so it
+  // never lies over a face
   const lg = tl.logo
   const first = clips.find((c) => c.kind === "shot")
   const last = clips.find((c) => c.kind === "title")
+  const from = first.at, to = last ? last.at : END
+  const corners = new Map()
+  for (const c of clips) {
+    if (c.at < from || c.at >= to || c.kind === "buildup" || c.kind === "title") continue
+    const k = c.logo === undefined ? (lg.corner ?? "tr") : c.logo
+    if (!k) continue
+    if (!corners.has(k)) corners.set(k, [])
+    corners.get(k).push(`between(t,${c.at},${c.until})`)
+  }
   const logoIdx = inputs.filter((x) => x === "-i").length
   inputs.push("-loop", "1", "-framerate", String(FPS), "-t", END.toFixed(3), "-i", path.join(ROOT, lg.image))
   const h = Math.round(W * Number(lg.height ?? 0.075)) // as a share of the frame WIDTH
   const m = Math.round(W * Number(lg.margin ?? 0.024))
-  const x = (lg.corner ?? "tr").endsWith("r") ? `W-w-${m}` : String(m)
-  chains.push(
-    `[${logoIdx}:v]scale=-2:${h},format=rgba,colorchannelmixer=aa=${Number(lg.opacity ?? 0.6)}[logo];` +
-      `[${acc}][logo]overlay=x=${x}:y=${m}:enable='between(t,${first.at},${last ? last.at : END})':eof_action=pass,format=yuv420p,settb=1/${FPS}[lg]`,
-  )
-  acc = "lg"
+  const names = [...corners.keys()]
+  const tags = names.map((_, k) => `[lg${k}]`).join("")
+  chains.push(`[${logoIdx}:v]scale=-2:${h},format=rgba,colorchannelmixer=aa=${Number(lg.opacity ?? 0.6)}${names.length > 1 ? `,split=${names.length}${tags}` : "[lg0]"}`)
+  names.forEach((k, n) => {
+    const x = k.endsWith("r") ? `W-w-${m}` : String(m), y = k.startsWith("b") ? `H-h-${m}` : String(m)
+    const out = n === names.length - 1 ? "lg" : `lgo${n}`
+    chains.push(`[${acc}][lg${n}]overlay=x=${x}:y=${y}:enable='${corners.get(k).join("+")}':eof_action=pass,format=yuv420p,settb=1/${FPS}[${out}]`)
+    acc = out
+  })
 }
 if (debug) {
   // running time + shot number, to line the cuts up with the music
@@ -667,11 +786,14 @@ execFileSync(
   "ffmpeg",
   [
     "-y", "-hide_banner", "-loglevel", "error",
+    // few threads: every thread keeps its own frames of every layer (RENDER_THREADS, default 2)
+    "-filter_complex_threads", "1", "-filter_threads", "1",
     ...inputs,
     // the graph goes in a file: with every shot layered it is longer than a command line may be
     "-filter_complex_script", (fs.writeFileSync(path.join(tmp, "graph.txt"), chains.join(";")), path.join(tmp, "graph.txt")),
     "-map", vmap,
     ...(audio ? ["-map", amap, "-c:a", "aac", "-b:a", "160k"] : ["-an"]),
+    "-threads", process.env.RENDER_THREADS ?? "2",
     "-c:v", "libx264", "-preset", fast ? "ultrafast" : "slow", "-crf", fast ? "30" : "24",
     "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", total.toFixed(3),
     outFile,
