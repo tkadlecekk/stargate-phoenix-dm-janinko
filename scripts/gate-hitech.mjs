@@ -322,14 +322,50 @@ for (let j = 0; j < N; j++)
       brS = (0.82 + 0.3 * fbm(dx / 40 + 3, dy / 40 + 7)) * (1 + (g.grain ?? 0.15) * (hash2(Math.floor(dx * 1.7), Math.floor(dy * 1.7)) - 0.5) * 2)
       // damage only from damageR0 out (default 958: the outer ring; the symbol track stays whole)
       const dmg = r >= (g.damageR0 ?? 958) ? 1 : 0
-      // cracks: thin ridges of a noise field
-      const cr = 1 - Math.abs(2 * fbm(dx / 70 + 11, dy / 70 + 5) - 1), cw = 0.035 * (g.crack ?? 0.5) * dmg
-      if (cr > 1 - cw) { const t = (cr - (1 - cw)) / cw; h -= 2.2 * t; brS *= 1 - 0.45 * t }
+      // cracks, irregular: the field is warped, their width and depth wander, some deep, some faint
+      if (dmg) {
+        const wx = dx + 38 * (fbm(dx / 90 + 2, dy / 90 + 8) - 0.5), wy = dy + 38 * (fbm(dx / 90 + 6, dy / 90 + 1) - 0.5)
+        const cK = g.crack ?? 0.5
+        // long cracks
+        const c1 = 1 - Math.abs(2 * fbm(wx / 120 + 11, wy / 120 + 5) - 1)
+        const w1 = 0.045 * cK * (0.25 + 1.5 * fbm(dx / 45 + 4, dy / 45 + 9)) // wider and narrower along their run
+        const d1 = 1 + 4.5 * Math.pow(fbm(dx / 60 + 13, dy / 60 + 2), 2) // deep in places, shallow elsewhere
+        if (c1 > 1 - w1) { const t = (c1 - (1 - w1)) / w1; h -= d1 * t; brS *= 1 - (0.25 + 0.4 * (d1 / 5.5)) * t }
+        // hairline cracks, only in some patches
+        const patch = ss(0.55, 0.7, fbm(dx / 70 + 21, dy / 70 + 17))
+        const c2 = 1 - Math.abs(2 * vn2(wx / 22 + 3, wy / 22 + 7) - 1), w2 = 0.05 * cK * patch
+        if (w2 > 0 && c2 > 1 - w2) { const t = (c2 - (1 - w2)) / w2; h -= 0.8 * t; brS *= 1 - 0.25 * t }
+      }
       // pitting
       const pit = vn2(dx / 2.6 + 17, dy / 2.6 + 3)
       if (dmg && pit > 1 - 0.18 * (g.pits ?? 0.5)) h -= 1.2 * (g.pits ?? 0.5)
       // chipped edges: raised parts lose bits where a coarse noise says so
       if (dmg && h > 6) h -= (g.chips ?? 0.5) * 3 * ss(0.62, 0.8, fbm(dx / 11 + 1, dy / 11 + 9))
+    }
+    // the marks of time (STONE.marks, 0..1; on the outer ring, faint on the lips, none in the track)
+    if (ST.stone && ST.stone.marks) {
+      const M = ST.stone.marks * (r >= 958 ? 1 : r < 841 ? 0.35 : 0)
+      if (M > 0) {
+        let tint = [1, 1, 1]
+        // water run down the face: narrow streaks, long top to bottom, only where a patch says so
+        const streak = ss(0.55, 0.85, vn2(dx / 5 + 31, dy / 140 + 3)) * ss(0.45, 0.65, fbm(dx / 80 + 5, dy / 200 + 9))
+        tint = tint.map((v) => v * (1 - 0.32 * M * streak))
+        // mineral stains: dark blotches and pale lime deposits
+        const st = fbm(dx / 48 + 41, dy / 48 + 12)
+        tint = tint.map((v) => v * (1 - 0.28 * M * ss(0.6, 0.78, st)))
+        const lime = ss(0.66, 0.82, fbm(dx / 30 + 7, dy / 30 + 51))
+        tint = tint.map((v, k) => v * (1 + 0.35 * M * lime * [1, 1, 0.92][k]))
+        // rust bloom from the metal: warm brown below bolts and seams
+        const rust = ss(0.7, 0.86, fbm(dx / 26 + 61, dy / 26 + 23)) * M
+        tint = [tint[0] * (1 + 0.32 * rust), tint[1] * (1 + 0.08 * rust), tint[2] * (1 - 0.18 * rust)]
+        // soot round the chevrons, where the energy came out
+        const phi = ((((th + 20) % 40) + 40) % 40) - 20, dch = Math.hypot((phi * Math.PI * r) / 180, r - 1030)
+        tint = tint.map((v) => v * (1 - 0.35 * M * Math.exp(-((dch / 170) ** 2)) * (0.6 + 0.4 * fbm(dx / 15, dy / 15))))
+        // gouges: short scratches here and there
+        const gq = vn2(dx / 1.2 + 77, dy / 18 + 5) * ss(0.72, 0.8, fbm(dx / 40 + 91, dy / 40 + 3))
+        if (gq > 0.82 && r >= 958) { h -= 0.9; tint = tint.map((v) => v * 0.8) }
+        alb = alb.map((v, k) => v * Math.max(0.3, tint[k]))
+      }
     }
     alb = alb.map((v) => (v * brS) / br)
     H[p] = h; WEAR[p] = fbm(dx / 23 + 9, dy / 23 + 4)
