@@ -131,7 +131,7 @@ const CHEVRON = (t, r) => {
 // chevron, scaled with it about its lamp)
 // CHEV4='{...}': the chevron seated in the outer ring without a bracket (pocket, collar, keystone,
 // land, lip, plinth, steps, frame grooves, bolts, cz = the gap the blocks leave for it)
-const SK = process.env.CHEV4 ? JSON.parse(process.env.CHEV4) : null
+const SK = process.env.CHEV4 && !process.env.CHEV3_OFF ? JSON.parse(process.env.CHEV4) : null // CHEV3_OFF: no mount at all
 const BR = process.env.CHEV3 && !process.env.CHEV3_OFF && !SK ? { k: 1.1, m: 12, wings: 30, slats: "h", bolts: 1, weld: 1, step: 0, cz: 9, notch: 0, align: "edge", wingH: 34, top: 1084, ...JSON.parse(process.env.CHEV3) } : null
 // how far inside the bracket a point is (real units; negative outside)
 const brD = (t, r) => {

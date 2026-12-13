@@ -64,8 +64,8 @@
         "from": -3.99
       },
       "chevron": {
-        "x": 227,
-        "y": 337,
+        "x": 236,
+        "y": 352,
         "bed": "intro-ring-chevron-bed.png",
         "plate": "intro-ring-chevron-plate.png",
         "image": "intro-ring-chevron.png",
