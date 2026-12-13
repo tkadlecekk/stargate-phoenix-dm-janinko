@@ -101,6 +101,33 @@ if (EDGE_.rt > 0) {
     }
   }
 }
+// the bezel (lem) round the two panels of light slots: CHEV_LEM='{"a":2,"b":2,"hi":0.7,"dark":0.6,"order":"hi-dark"}'
+// (a, b = width in source px of the inner and the outer band; the inner band is lightened by hi, the
+// outer one darkened by dark; "dark-hi" swaps them). The slots of a panel are closed into one shape first.
+const LEM = process.env.CHEV_LEM ? { a: 2, b: 2, hi: 0.7, dark: 0.6, order: "hi-dark", ...JSON.parse(process.env.CHEV_LEM) } : null
+let LEMBUF = null
+if (LEM) {
+  const A = Buffer.alloc(1600 * 900)
+  const fl = await layer("lights")
+  for (let i = 0; i < 1600 * 900; i++) A[i] = fl[i * 4 + 3]
+  const closed = await sharp(A, { raw: { width: 1600, height: 900, channels: 1 } }).blur(3).threshold(22).extractChannel(0).raw().toBuffer()
+  // dilation by a disc of radius n (a max filter, separable square then trimmed by the circle test)
+  const grow = async (buf, n) => {
+    if (n <= 0) return buf
+    const out = Buffer.alloc(1600 * 900)
+    for (let y = 300; y < 650; y++) for (let x = 200; x < 520; x++) {
+      let hit = 0
+      for (let dy = -n; dy <= n && !hit; dy++) for (let dx = -n; dx <= n; dx++) if (dx * dx + dy * dy <= n * n + 0.5 && buf[(y + dy) * 1600 + x + dx]) { hit = 255; break }
+      out[y * 1600 + x] = hit
+    }
+    return out
+  }
+  const d1 = await grow(closed, Math.round(LEM.a)), d2 = await grow(closed, Math.round(LEM.a + LEM.b))
+  const soft = async (buf) => sharp(buf, { raw: { width: 1600, height: 900, channels: 1 } }).blur(0.7).extractChannel(0).raw().toBuffer()
+  const ra = await soft(Buffer.from(d1.map((v, i) => Math.max(0, v - closed[i])))), rb = await soft(Buffer.from(d2.map((v, i) => Math.max(0, v - d1[i]))))
+  LEMBUF = { ra, rb }
+}
+const lemAt = (buf, r, phi) => { const pa = ((C + AX + phi) * Math.PI) / 180, x = CX + r * Math.sin(pa) - 0.5, y = CY - r * Math.cos(pa) - 0.5; if (x < 0 || y < 0 || x >= 1599 || y >= 899) return 0; const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, q = y0 * 1600 + x0; return (buf[q] * (1 - fx) * (1 - fy) + buf[q + 1] * fx * (1 - fy) + buf[q + 1600] * (1 - fx) * fy + buf[q + 1601] * fx * fy) / 255 }
 const srcL = (buf, r, phi) => { const pa = ((C + AX + phi) * Math.PI) / 180; return layerA(buf, CX + r * Math.sin(pa) - 0.5, CY - r * Math.cos(pa) - 0.5) }
 // its footprint: half width (units) at each radius, and where its lamp is
 const CHW = new Float32Array(1200)
@@ -113,6 +140,10 @@ lampR /= lampN || 1
 if (process.env.CHW_DUMP) { const rows = []; for (let r = 900; r < 1100; r += 10) rows.push(r + ":" + CHW[r].toFixed(0)); let lr = []; for (let r = 900; r < 1100; r += 10) { let w = 0; for (let ph = 0; ph < 12; ph += 0.05) if (srcL(LAMP, r, -ph) > 0.5) w = (ph * Math.PI * r) / 180; lr.push(r + ":" + w.toFixed(0)) } console.log("CHW", rows.join(" ")); console.log("LAMP", lr.join(" "), "lampR", lampR.toFixed(0)); process.exit(0) }
 // how the chevron is fitted into this gate (CHEV='{...}')
 const CH = { match: 0, shadow: 0, mount: 0, glow: 0, lights: 1, lamp: [1, 1, 1], bright: 1, contrast: 1, warm: [1, 1, 1], scale: 1, ...JSON.parse(process.env.CHEV ?? "{}") }
+// CH.flush = r: the chevron's outer edge sits exactly at r (the gate's own outer edge is 1084): it is
+// carried outwards (CH.shift, units) from where scaling about its lamp would leave it. CH.shift sets it by hand.
+const SH = CH.flush ? CH.flush - lampR - (EDGE_.rt - lampR) * CH.scale : (CH.shift ?? 0)
+const rsOf = (r) => lampR + (r - lampR - SH) / CH.scale // a gate radius -> the chevron's own (source) radius
 // ---- the chevron drawn like the gate (CHEV2='{...}'): the same metal and light, 10 % bigger than
 // the opening's (tip 945, top 1086, arms opening 0.9 units per unit of radius, about its lamp)
 const CV = process.env.CHEV2 ? { k: 1.1, wings: 0, wingH: 30, arm: 38, bev: 4, step: 0, slats: 0, slatGlow: 0.5, ridge: 0, bolts: 1, lamp: [1, 0.55, 0.12], facets: 1, housing: 0, notch: 0, accent: 0, round: 0, ...JSON.parse(process.env.CHEV2) } : null
@@ -263,8 +294,8 @@ const OUTER = (r, th, arc) => {
     // CHEV4: how the chevron is seated in the outer ring (no wings). e = distance outside the
     // chevron's outline (negative inside it), phi = degrees from the nearest chevron's axis
     const phi = ((((th + 20) % 40) + 40) % 40) - 20, aphi = Math.abs(phi), at = arc(aphi)
-    const ri = Math.round(cl(lampR + (r - lampR) / CH.scale, 850, 1099)), hw = CHW[ri] * CH.scale
-    const tipR = lampR - (lampR - 945) * CH.scale
+    const ri = Math.round(cl(rsOf(r), 850, 1099)), hw = CHW[ri] * CH.scale
+    const tipR = lampR - (lampR - 945) * CH.scale + SH
     const e = hw > 0 ? (at - hw) * 0.74 : Math.hypot(at, Math.max(0, tipR - r))
     const prof = (lo, hi, x) => ss(lo, lo + 1.5, x) * ss(hi, hi - 1.5, x) // 0..1 inside [lo, hi], chamfered
     for (const P of [].concat(SK.plinth ?? [])) { // trapezoid plinths under the chevron (radial sides, r0 out to the rim); several = levels
@@ -298,14 +329,14 @@ const OUTER = (r, th, arc) => {
     }
     for (const fr of SK.frame ?? []) if (r > 960) q.h -= fr.d * ss(fr.w, fr.w * 0.4, Math.abs(e - fr.m))
     if (SK.bolts) for (const rb of SK.bolts.r) {
-      const ri2 = Math.round(cl(lampR + (rb - lampR) / CH.scale, 850, 1099)), bt = CHW[ri2] * CH.scale + SK.bolts.m / 0.74
+      const ri2 = Math.round(cl(rsOf(rb), 850, 1099)), bt = CHW[ri2] * CH.scale + SK.bolts.m / 0.74
       const qd = Math.hypot(at - bt, r - rb)
       if (qd < 4.5) { q.h += 2.5 * Math.sqrt(1 - (qd / 4.5) ** 2); q.m = "rim" }
     }
   }
   if (CH.mount) {
     // a housing the chevron sits in: its footprint plus a margin, raised (or cut in when negative)
-    const phi = ((((th + 20) % 40) + 40) % 40) - 20, ri = Math.round(cl(lampR + (r - lampR) / CH.scale, 850, 1099))
+    const phi = ((((th + 20) % 40) + 40) % 40) - 20, ri = Math.round(cl(rsOf(r), 850, 1099))
     const hw = CHW[ri] * CH.scale + 14 + (r - 990) * 0.08
     const ed = Math.min(hw - arc(Math.abs(phi)), r - 978)
     if (hw > 14 && ed > 0) { q.h += CH.mount * ss(0, 4, ed); q.m = "plate" }
@@ -551,15 +582,15 @@ for (let j = 0; j < N; j++)
     if (Math.abs(phi) > 13) continue
     const m = -Math.abs(phi) // the left half, mirrored onto the right
     // scaled about its own centre (the lamp), not about the gate's
-    const rs = lampR + (r - lampR) / CH.scale, pa = (m * r) / rs / CH.scale
+    const rs = rsOf(r), pa = (m * r) / rs / CH.scale
     const ca = src(rs, pa, 3, AX) / 255
     const o = (j * N + i) * 4
     // its glow on the ring round the lamp
-    if (CH.glow && !ISOLATE) { const d = Math.hypot((phi * Math.PI * r) / 180, r - lampR * CH.scale), g = CH.glow * Math.exp(-((d / 70) ** 2)) * (1 - ca); for (let k = 0; k < 3; k++) out[o + k] = Math.min(255, out[o + k] + g * 255 * [1, 0.45, 0.12][k]) }
+    if (CH.glow && !ISOLATE) { const d = Math.hypot((phi * Math.PI * r) / 180, r - (lampR + SH)), g = CH.glow * Math.exp(-((d / 70) ** 2)) * (1 - ca); for (let k = 0; k < 3; k++) out[o + k] = Math.min(255, out[o + k] + g * 255 * [1, 0.45, 0.12][k]) }
     // its shadow on the ring (the light comes from the upper left)
     if (CH.shadow && !ISOLATE) {
       const sx = dx + 5, sy = dy + 7, sr = Math.hypot(sx, sy), sth = (Math.atan2(sx, -sy) * 180) / Math.PI, sph = -Math.abs(((((sth + 20) % 40) + 40) % 40) - 20)
-      const sr2 = lampR + (sr - lampR) / CH.scale, sp2 = (sph * sr) / sr2 / CH.scale
+      const sr2 = rsOf(sr), sp2 = (sph * sr) / sr2 / CH.scale
       const sa = Math.max(src(sr2, sp2, 3, AX), src(sr2 + 3, sp2, 3, AX)) / 255 * (1 - ca)
       for (let k = 0; k < 3; k++) out[o + k] = Math.round(out[o + k] * (1 - CH.shadow * 0.7 * sa))
     }
@@ -572,6 +603,11 @@ for (let j = 0; j < N; j++)
     const g = STEEL.map((v) => Math.pow(l / 255, CH.contrast) * 255 * (v / gm) * CH.bright)
     c = c.map((v, k) => (v * (1 - CH.match * metal) + g[k] * CH.match * metal) * (1 + (CH.warm[k] - 1) * metal))
     c = c.map((v, k) => v * (1 + (CH.lamp[k] - 1) * lamp))
+    if (LEM) {
+      const ba = lemAt(LEMBUF.ra, rs, pa) * (1 - lamp) * (1 - lights), bb = lemAt(LEMBUF.rb, rs, pa) * (1 - lamp) * (1 - lights)
+      const [ia, ib] = LEM.order === "dark-hi" ? [-LEM.dark, LEM.hi] : [LEM.hi, -LEM.dark]
+      for (let k = 0; k < 3; k++) { c[k] *= 1 + ba * ia + bb * ib; if (ba * ia > 0) c[k] = Math.min(255, c[k] + 60 * ba * ia) }
+    }
     if (CH.lights !== 1) c = c.map((v, k) => v * (1 - lights) + (v * CH.lights + g[k] * (1 - CH.lights)) * lights)
     for (let k = 0; k < 3; k++) out[o + k] = Math.round(cl((c[k] * ca + out[o + k] * ra * (1 - ca)) / na, 0, 255))
     out[o + 3] = Math.round(na * 255)
