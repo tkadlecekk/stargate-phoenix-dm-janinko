@@ -59,6 +59,22 @@ for (let ax = -3; ax <= 3; ax += 0.05) {
   for (let r = 880; r < 1100; r += 3) for (let ph = 0.3; ph < 9; ph += 0.3) e += Math.abs(srcF(r, ph, 3, ax) - srcF(r, -ph, 3, ax))
   if (e < best) { best = e; AX = ax }
 }
+// the chevron's outline cut clean: along the outer side of each leg of the V the source still
+// carries a dark band of the gate it was painted on. Kept: the leg's light band, out to CUT.w units
+// from the axis at r = CUT.r, widening CUT.s units per unit of radius, and above r = CUT.cap the
+// leg's whole end cap (with its outer rivet). Source units (the chevron before CHEV.scale).
+// CHEV_CUT='{"w","s","r","cap"}' to tune; '{"w":0}' keeps the source as it is
+const CUT = { w: 61, s: 0.82, r: 1024, cap: 1053, ...JSON.parse(process.env.CHEV_CUT ?? "{}") }
+if (CUT.w > 0)
+  for (const buf of new Set([chev, chevF]))
+    for (let y = 330; y < 620; y++) for (let x = 215; x < 480; x++) {
+      const dx = x + 0.5 - CX, dy = y + 0.5 - CY, r = Math.hypot(dx, dy)
+      let ph = (Math.atan2(dx, -dy) * 180) / Math.PI - (C + AX)
+      ph = ((ph + 540) % 360) - 180
+      const t = Math.abs((ph * Math.PI * r) / 180), lim = r >= CUT.cap ? 1e9 : CUT.w + CUT.s * (r - CUT.r)
+      const k = Math.max(0, Math.min(1, lim - t + 0.5))
+      buf[(y * 1600 + x) * 4 + 3] = Math.round(buf[(y * 1600 + x) * 4 + 3] * k)
+    }
 const srcL = (buf, r, phi) => { const pa = ((C + AX + phi) * Math.PI) / 180; return layerA(buf, CX + r * Math.sin(pa) - 0.5, CY - r * Math.cos(pa) - 0.5) }
 // its footprint: half width (units) at each radius, and where its lamp is
 const CHW = new Float32Array(1200)
@@ -225,8 +241,8 @@ const OUTER = (r, th, arc) => {
     const tipR = lampR - (lampR - 945) * CH.scale
     const e = hw > 0 ? (at - hw) * 0.74 : Math.hypot(at, Math.max(0, tipR - r))
     const prof = (lo, hi, x) => ss(lo, lo + 1.5, x) * ss(hi, hi - 1.5, x) // 0..1 inside [lo, hi], chamfered
-    if (SK.plinth) { // a trapezoid plinth under the chevron, radial sides, from r0 out to the rim
-      const P = SK.plinth, u = cl((r - P.r0) / (1084 - P.r0)), half = arc(P.a0 + (P.a1 - P.a0) * u)
+    for (const P of [].concat(SK.plinth ?? [])) { // trapezoid plinths under the chevron (radial sides, r0 out to the rim); several = levels
+      const u = cl((r - P.r0) / (1084 - P.r0)), half = arc(P.a0 + (P.a1 - P.a0) * u)
       const k = prof(-half, half, at * Math.sign(phi || 1)) * prof(P.r0, 1084, r)
       if (k > 0) { q.h = q.h * (1 - k) + P.h * k; if (k > 0.5) q.m = P.m ?? "plate" }
     }
