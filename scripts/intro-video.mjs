@@ -643,6 +643,49 @@ for (const x of extraInputs) {
   for (let k = 0; k < chains.length; k++) chains[k] = chains[k].replace(`[XIN:${x.tag}]`, `[${idx}:v]`)
 }
 
+// render shot by shot: each shot's part of the graph (the chains its picture depends on) is encoded
+// on its own into a near-lossless intermediate, so the frames and layers of only one shot are ever
+// in memory; the join below then works on those files alone
+{
+  const segs = chains.join(";").split(";").filter(Boolean)
+  const producer = new Map()
+  const labelsAt = (seg, end) => { const m = end ? seg.match(/(\[[^\]]+\])+$/) : seg.match(/^(\[[^\]]+\])+/); return m ? m[0].slice(1, -1).split("][") : [] }
+  segs.forEach((seg, k) => { for (const l of labelsAt(seg, true)) producer.set(l, k) })
+  const clipFiles = []
+  for (let i = 0; i < clips.length; i++) {
+    const need = new Set(), todo = [`c${i}`]
+    while (todo.length) {
+      const l = todo.pop()
+      if (/^\d+:[va]$/.test(l) || !producer.has(l)) continue
+      const k = producer.get(l)
+      if (need.has(k)) continue
+      need.add(k)
+      todo.push(...labelsAt(segs[k], false))
+    }
+    const graph = path.join(tmp, `graph-c${i}.txt`)
+    fs.writeFileSync(graph, [...need].sort((x, y) => x - y).map((k) => segs[k]).join(";"))
+    const f = path.join(tmp, `clip${i}.mp4`)
+    process.stdout.write(`  shot ${i + 1}/${clips.length}\r`)
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-filter_complex_threads", "1", "-filter_threads", "1",
+      ...inputs,
+      "-filter_complex_script", graph,
+      "-map", `[c${i}]`, "-an",
+      "-threads", process.env.RENDER_THREADS ?? "2",
+      "-c:v", "libx264", "-preset", fast ? "ultrafast" : "veryfast", "-crf", fast ? "18" : "8", "-pix_fmt", "yuv420p",
+      f,
+    ], { stdio: "inherit" })
+    clipFiles.push(f)
+  }
+  inputs.length = 0
+  chains.length = 0
+  clipFiles.forEach((f, i) => {
+    inputs.push("-i", f)
+    chains.push(`[${i}:v]fps=${FPS},format=yuv420p,setpts=PTS-STARTPTS,settb=1/${FPS}[c${i}]`)
+  })
+}
+
 // join on the absolute timeline: after each step the stream is exactly as long as the next `at`
 let acc = "c0"
 for (let i = 1; i < clips.length; i++) {
