@@ -61,10 +61,10 @@ for (let ax = -3; ax <= 3; ax += 0.05) {
 }
 // the chevron's outline cut clean: along the outer side of each leg of the V the source still
 // carries a dark band of the gate it was painted on. Kept: the leg's light band, out to CUT.w units
-// from the axis at r = CUT.r, widening CUT.s units per unit of radius, and above r = CUT.cap the
-// leg's whole end cap (with its outer rivet). Source units (the chevron before CHEV.scale).
+// from the axis at r = CUT.r, widening CUT.s units per unit of radius, all the way out: the end caps
+// beyond it (wings with the outer rivets) go too (CUT.cap: radius above which they would stay). Source units (the chevron before CHEV.scale).
 // CHEV_CUT='{"w","s","r","cap"}' to tune; '{"w":0}' keeps the source as it is
-const CUT = { w: 61, s: 0.82, r: 1024, cap: 1053, ...JSON.parse(process.env.CHEV_CUT ?? "{}") }
+const CUT = { w: 61, s: 0.82, r: 1024, cap: 1e9, ...JSON.parse(process.env.CHEV_CUT ?? "{}") }
 if (CUT.w > 0)
   for (const buf of new Set([chev, chevF]))
     for (let y = 330; y < 620; y++) for (let x = 215; x < 480; x++) {
