@@ -2,7 +2,7 @@
 // carried bits of the track baked into its chevrons and a toothed outer edge):
 //   1. a whole ring painted in one go (no chevrons, empty track), straightened into a perfect
 //      circle: per direction its inner and outer edge are found and mapped onto R_IN .. R_OUT
-//   2. the symbol track for the whole circumference (local/glyphs/fullring.py), every symbol
+//   2. the symbol track for the whole circumference (.work/glyphs/fullring.py), every symbol
 //      different, laid into the track band
 //   3. nine chevrons, every 40 degrees, from the opening's clean chevron layers (lock, plate, lit
 //      lamp, lights), the same as the opening's lit chevron

@@ -1,4 +1,4 @@
-// The closing picture's phoenix as one layer, shared by end-gate.mjs and local/vx/title-water.cjs.
+// The closing picture's phoenix as one layer, shared by end-gate.mjs and .work/vx/title-water.cjs.
 // Source: design/gate/title-phoenix-source.png, the original closing picture (intro-title.webp) with the
 // phoenix's tail repainted as fire by an image model (the original's tail fades into the old gate's
 // cyan vortex, so a fire key cut it off). Keyed by the colour of its fire; the old gate's lamps are

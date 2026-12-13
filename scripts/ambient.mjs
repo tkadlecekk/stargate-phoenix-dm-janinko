@@ -13,7 +13,7 @@
 //     key    "bright": only the light parts inside the region (a waterfall's streams)
 //            "notfire": not the fire-coloured parts (a phoenix in front of the light)
 //     dir    [dx, dy] the flow's direction (clouds, mist, fall); speed px/s of the picture
-// Frames are cached in local/cache/ambient/ (keyed by the plate, the regions and the frame count).
+// Frames are cached in .work/cache/ambient/ (keyed by the plate, the regions and the frame count).
 import sharp from "sharp"
 import fs from "node:fs"
 import path from "node:path"

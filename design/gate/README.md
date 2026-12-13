@@ -9,4 +9,4 @@ Where it is laid in (after changing the gate: `scripts/gate-final.sh`, then thes
 | Where | How |
 |---|---|
 | Opening (turning track, locking chevron) | `node scripts/opening-gate.mjs` (from `intro-ring-painted.webp`, chevron graphics in `chevron-source/`) |
-| The eight gate shots and the closing picture | `local/vx/apply-gate.sh` (closing phoenix: `title-phoenix.png`, from `title-phoenix-source.png` by `scripts/title-phoenix.mjs`) |
+| The eight gate shots and the closing picture | `.work/vx/apply-gate.sh` (closing phoenix: `title-phoenix.png`, from `title-phoenix-source.png` by `scripts/title-phoenix.mjs`) |

@@ -6,7 +6,7 @@
 //   node scripts/full-gate.mjs <out.png> [size] [symbols.png]
 //
 // symbols.png: the symbol track unwrapped for the whole circumference (clock angle -100 .. 260 deg
-// of the opening picture, r 961 .. 838 top to bottom, local/glyphs/fullring.py): the track band is
+// of the opening picture, r 961 .. 838 top to bottom, .work/glyphs/fullring.py): the track band is
 // taken from it instead of from the turned sector, so no symbol repeats round the ring; the chevron
 // tips that reach into the track stay as they are.
 //
