@@ -149,7 +149,7 @@
       "in": "cut",
       "kind": "shot",
       "name": "Kaeri",
-      "image": "session-001-intro-2.webp",
+      "image": "session-001-intro-2.webp", "logo": "tl",
       "ambient": [{"kind": "fall", "poly": [[380, 295], [790, 295], [790, 375], [380, 375]], "key": "bright", "dir": [0, 1]}, {"kind": "mist", "poly": [[380, 345], [760, 345], [760, 400], [380, 400]], "dir": [1, -0.2], "speed": 8}, {"kind": "clouds", "poly": [[170, 0], [800, 0], [800, 110], [640, 118], [400, 100], [170, 80]], "dir": [1, 0], "style": "storm", "anchor": [500, 120]}],
       "flash": 0.25,
       "parallax": {
@@ -421,7 +421,7 @@
       "at": 38.25625,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-c.webp",
+      "image": "intro-team-c.webp", "logo": "tl",
       "parallax": {
         "anchor": [
           0.5,
@@ -547,7 +547,7 @@
       "at": 52.13125,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-07.webp",
+      "image": "intro-team-07.webp", "logo": "bl",
       "rain": {"angle": 4, "density": 600, "opacity": 0.22},
       "parallax": {
         "anchor": [
@@ -561,13 +561,13 @@
       "at": 53.2875,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-h.webp"
+      "image": "intro-team-h.webp", "logo": "tl"
     },
     {
       "at": 53.865625,
       "in": "cut",
       "kind": "shot",
-      "image": "intro-team-08.webp",
+      "image": "intro-team-08.webp", "logo": "tl",
       "ambient": [{"kind": "clouds", "poly": [[0, 0], [1600, 0], [1600, 300], [0, 300]], "dir": [-1, 0], "speed": 12, "style": "storm", "anchor": [800, 300]}],
       "rain": {"angle": -10, "density": 650, "opacity": 0.22},
       "parallax": {

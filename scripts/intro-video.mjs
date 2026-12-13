@@ -699,20 +699,34 @@ for (let i = 1; i < clips.length; i++) {
 }
 if (tl.logo) {
   // campaign logo in a corner, like a TV channel bug: on every picture between the opening
-  // (which carries the wordmark) and the closing title (which is the phoenix gate itself)
+  // (which carries the wordmark) and the closing title (which is the phoenix gate itself).
+  // A shot can move it with `logo`: "tl" | "tr" (default) | "bl" | "br" | false (not shown), so it
+  // never lies over a face
   const lg = tl.logo
   const first = clips.find((c) => c.kind === "shot")
   const last = clips.find((c) => c.kind === "title")
+  const from = first.at, to = last ? last.at : END
+  const corners = new Map()
+  for (const c of clips) {
+    if (c.at < from || c.at >= to || c.kind === "buildup" || c.kind === "title") continue
+    const k = c.logo === undefined ? (lg.corner ?? "tr") : c.logo
+    if (!k) continue
+    if (!corners.has(k)) corners.set(k, [])
+    corners.get(k).push(`between(t,${c.at},${c.until})`)
+  }
   const logoIdx = inputs.filter((x) => x === "-i").length
   inputs.push("-loop", "1", "-framerate", String(FPS), "-t", END.toFixed(3), "-i", path.join(ROOT, lg.image))
   const h = Math.round(W * Number(lg.height ?? 0.075)) // as a share of the frame WIDTH
   const m = Math.round(W * Number(lg.margin ?? 0.024))
-  const x = (lg.corner ?? "tr").endsWith("r") ? `W-w-${m}` : String(m)
-  chains.push(
-    `[${logoIdx}:v]scale=-2:${h},format=rgba,colorchannelmixer=aa=${Number(lg.opacity ?? 0.6)}[logo];` +
-      `[${acc}][logo]overlay=x=${x}:y=${m}:enable='between(t,${first.at},${last ? last.at : END})':eof_action=pass,format=yuv420p,settb=1/${FPS}[lg]`,
-  )
-  acc = "lg"
+  const names = [...corners.keys()]
+  const tags = names.map((_, k) => `[lg${k}]`).join("")
+  chains.push(`[${logoIdx}:v]scale=-2:${h},format=rgba,colorchannelmixer=aa=${Number(lg.opacity ?? 0.6)}${names.length > 1 ? `,split=${names.length}${tags}` : "[lg0]"}`)
+  names.forEach((k, n) => {
+    const x = k.endsWith("r") ? `W-w-${m}` : String(m), y = k.startsWith("b") ? `H-h-${m}` : String(m)
+    const out = n === names.length - 1 ? "lg" : `lgo${n}`
+    chains.push(`[${acc}][lg${n}]overlay=x=${x}:y=${y}:enable='${corners.get(k).join("+")}':eof_action=pass,format=yuv420p,settb=1/${FPS}[${out}]`)
+    acc = out
+  })
 }
 if (debug) {
   // running time + shot number, to line the cuts up with the music
