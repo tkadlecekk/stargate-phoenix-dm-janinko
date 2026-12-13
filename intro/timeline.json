@@ -651,5 +651,5 @@
     "opacity": 0.6
   },
   "prefix": "intro/prefix.mp4",
-  "prefixGap": 0.5
+  "prefixGap": 1.5
 }
