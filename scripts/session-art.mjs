@@ -28,7 +28,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ART_DIR = path.join(ROOT, "sessions", "art")
 const STYLE = fs.readFileSync(path.join(ROOT, "scripts", "art-style.md"), "utf8").trim()
 // the one gate design: a picture plus its description, attached only to scenes at the gate
-const GATE_REF = path.join(ROOT, "sessions", "art", "intro-gate.webp")
+const GATE_REF = path.join(ROOT, "design", "gate", "reference.webp") // the reference gate (scripts/gate-final.sh)
 const GATE_TEXT = fs.readFileSync(path.join(ROOT, "scripts", "art-gate.md"), "utf8").trim()
 const CAST = parseCast(fs.readFileSync(path.join(ROOT, "sessions", "cast.md"), "utf8"))
 const TIMEOUT_MS = 15 * 60 * 1000

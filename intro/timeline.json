@@ -48,6 +48,7 @@
       },
       "dial": {
         "image": "intro-ring-track.png",
+        "over": "intro-ring-over.png",
         "x": 250,
         "y": 105,
         "speed": -6.47,
@@ -63,8 +64,8 @@
         "from": -3.99
       },
       "chevron": {
-        "x": 215,
-        "y": 330,
+        "x": 227,
+        "y": 337,
         "bed": "intro-ring-chevron-bed.png",
         "plate": "intro-ring-chevron-plate.png",
         "image": "intro-ring-chevron.png",

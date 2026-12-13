@@ -34,12 +34,25 @@ const bil = (img, x, y, k) => {
   return at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy
 }
 
+// the phoenix as a layer (scripts/title-phoenix.mjs: design/gate/title-phoenix.png), if PHOENIX names one;
+// where the original's own phoenix was, the plate shows (widened and softened, so no fringe stays)
+const PH = process.env.PHOENIX ? await sharp(process.env.PHOENIX).resize(W, H, { fit: "fill" }).ensureAlpha().raw().toBuffer() : null
+const oldKey = Buffer.alloc(W * H)
+if (PH)
+  for (let i = 0; i < W * H; i++) {
+    const R = O[i * 3], G = O[i * 3 + 1], B = O[i * 3 + 2]
+    const a = Math.max(cl(((R - B) / (R + 1) - 0.55) / 0.2) * cl((R - 50) / 60), cl((R - B + 10) / 20) * cl((R - 180) / 40) * cl((G - B + 5) / 15))
+    const x = i % W, y = (i / W) | 0
+    oldKey[i] = a > 0.05 && Math.hypot((x - OLD.cx) / 600, (y - 380) / 300) < 1 ? 255 : 0
+  }
+const oldBird = PH ? await sharp(oldKey, { raw: { width: W, height: H, channels: 1 } }).dilate(6).blur(4).raw().toBuffer() : Buffer.alloc(W * H)
+
 // 1. the picture, with the plate where the old gate stood
 const base = Buffer.alloc(W * H * 3)
 for (let y = 0; y < H; y++)
   for (let x = 0; x < W; x++) {
     const d = Math.hypot((x - OLD.cx) / OLD.rx, (y - OLD.cy) / OLD.ry)
-    const m = 1 - smooth(1.0, 1.08, d)
+    const m = Math.max(1 - smooth(1.0, 1.08, d), oldBird[y * W + x] / 255)
     const p = (y * W + x) * 3
     for (let k = 0; k < 3; k++) base[p + k] = Math.round(O[p + k] * (1 - m) + P[p + k] * m)
   }
@@ -94,6 +107,7 @@ for (let y = 0; y < H; y++)
     for (const [lx, ly] of LAMPS) a *= smooth(20, 27, Math.hypot(x - lx, y - ly))
     a *= 1 - smooth(1.0, 1.15, Math.hypot((x - OLD.cx) / 560, (y - 380) / 260)) // only round the gate
     fx[q] = R; fx[q + 1] = G; fx[q + 2] = B; fx[q + 3] = Math.round(a * 255)
+    if (PH) for (let k = 0; k < 4; k++) fx[q + k] = PH[q + k]
   }
 
 const pic = await sharp(base, { raw: { width: W, height: H, channels: 3 } })
@@ -109,13 +123,15 @@ const pic = await sharp(base, { raw: { width: W, height: H, channels: 3 } })
 
 // 5. raise the scene: the top `raise` px of sky go, the plain is stretched to fill the bottom
 const sh = Number(RAISE)
-if (!sh) await sharp(pic).toFile(OUT)
+const save = (img) => (OUT.endsWith(".webp") ? img.webp({ quality: 94 }) : img).toFile(OUT)
+if (!sh) await save(sharp(pic))
 else {
   const upper = await sharp(pic).extract({ left: 0, top: sh, width: W, height: PLAIN - sh }).png().toBuffer()
   const plain = await sharp(pic).extract({ left: 0, top: PLAIN, width: W, height: H - PLAIN }).resize(W, H - PLAIN + sh, { fit: "fill" }).png().toBuffer()
   await sharp({ create: { width: W, height: H, channels: 3, background: "#000" } })
     .composite([{ input: upper, left: 0, top: 0 }, { input: plain, left: 0, top: PLAIN - sh }])
     .png()
-    .toFile(OUT)
+    .toBuffer()
+    .then((b) => save(sharp(b)))
 }
 console.log(`${OUT}: ring ${ringPx} px at (${NEW.cx}, ${NEW.cy - sh})`)

@@ -32,6 +32,7 @@
 //                       dial = { image, x, y, speed, stop, restart }: a turning layer (the gate's
 //                       symbol track); stop = { at, ease } brakes to a halt by `at` over `ease` s,
 //                       restart = { at, ease, speed } speeds up again to `speed` (degrees/s),
+//                       over = a picture-sized still layer laid over the turning track,
 //                       chevron = { x, y, bed, plate, image, lamp, outward, open, light }: layers in
 //                       one box at x, y: bed (under the chevron), plate (fixed), image (the lock, lifted along
 //                       outward [dx, dy] by open = { at, up, hold, down, dist } and dropped back),
@@ -424,6 +425,12 @@ clips.forEach((c, i) => {
           `${src}[dial${i}]overlay=x=${Number(c.dial.x)}:y=${Number(c.dial.y)}:format=auto[base${i}]`,
       )
       src = `[base${i}]`
+      // over: a still picture-sized layer laid over the turning track (what of the gate's fixed parts
+      // reaches into the track: the chevrons' tips)
+      if (c.dial.over) {
+        chains.push(`${extra("over", c.dial.over)}format=rgba[over${i}];${src}[over${i}]overlay=x=0:y=0:format=auto[overd${i}]`)
+        src = `[overd${i}]`
+      }
     }
     if (ch) {
       // the chevron's travel, 0 (seated) .. 1 (open): heavy parts - each move gathers speed and

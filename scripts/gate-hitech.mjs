@@ -28,12 +28,18 @@ const vn2 = (x, y) => {
 const fbm = (x, y) => 0.5 * vn2(x, y) + 0.25 * vn2(x * 2.03, y * 2.01) + 0.125 * vn2(x * 4.1, y * 3.97) + 0.125 * vn2(x * 8.3, y * 8.1)
 const vnoise = (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash(i) * (1 - u) + hash(i + 1) * u }
 
-// ---- the chevrons: the opening's lit chevron, symmetric about its own axis
+// ---- the chevrons: the opening's lit chevron, symmetric about its own axis. Its graphics are kept
+// in design/gate/chevron-source/ (the opening's own layers are rebuilt from this gate, opening-gate.mjs).
+// CHEV3_OFF=1 drops the bracket. CHEV_ONLY=plate,lamp,lock,lights picks the layers drawn (empty: no chevron); CHEV_ISOLATE=1 draws
+// the chevrons alone on a transparent picture (no ring, no shadow, no glow)
+const CHS = ROOT + "design/gate/chevron-source/"
+const ONLY = process.env.CHEV_ONLY === undefined ? ["plate", "lamp", "", "lights"] : process.env.CHEV_ONLY.split(",").filter(Boolean).map((n) => (n === "lock" ? "" : n))
+const ISOLATE = !!process.env.CHEV_ISOLATE
 const chev = await sharp({ create: { width: 1600, height: 900, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-  .composite(["plate", "lamp", "", "lights"].map((nm) => ({ input: A + `intro-ring-chevron${nm ? "-" + nm : ""}.png`, left: 215, top: 330 })))
+  .composite(ONLY.map((nm) => ({ input: CHS + `intro-ring-chevron${nm ? "-" + nm : ""}.png`, left: 215, top: 330 })))
   .raw().toBuffer()
 const layer = async (nm) => sharp({ create: { width: 1600, height: 900, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-  .composite([{ input: A + `intro-ring-chevron-${nm}.png`, left: 215, top: 330 }]).raw().toBuffer()
+  .composite([{ input: CHS + `intro-ring-chevron-${nm}.png`, left: 215, top: 330 }]).raw().toBuffer()
 const LAMP = await layer("lamp"), LIGHTS = await layer("lights")
 const layerA = (buf, x, y) => { if (x < 0 || y < 0 || x >= 1599 || y >= 899) return 0; return buf[((y | 0) * 1600 + (x | 0)) * 4 + 3] / 255 }
 const chevAt = (x, y, k) => {
@@ -42,11 +48,15 @@ const chevAt = (x, y, k) => {
   return chev[q] * (1 - fx) * (1 - fy) + chev[q + 4] * fx * (1 - fy) + chev[q + 6400] * (1 - fx) * fy + chev[q + 6404] * fx * fy
 }
 const src = (r, phi, k, ax) => { const pa = ((C + ax + phi) * Math.PI) / 180; return chevAt(CX + r * Math.sin(pa) - 0.5, CY - r * Math.cos(pa) - 0.5, k) }
+// the axis and footprint always from the whole chevron, whichever layers are drawn
+const chevF = ONLY.length === 4 ? chev : await sharp({ create: { width: 1600, height: 900, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+  .composite(["plate", "lamp", "", "lights"].map((nm) => ({ input: CHS + `intro-ring-chevron${nm ? "-" + nm : ""}.png`, left: 215, top: 330 }))).raw().toBuffer()
+const srcF = (r, phi, k, ax) => { const pa = ((C + ax + phi) * Math.PI) / 180, x = CX + r * Math.sin(pa) - 0.5, y = CY - r * Math.cos(pa) - 0.5; if (x < 0 || y < 0 || x >= 1599 || y >= 899) return 0; const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, q = (y0 * 1600 + x0) * 4 + k; return chevF[q] * (1 - fx) * (1 - fy) + chevF[q + 4] * fx * (1 - fy) + chevF[q + 6400] * (1 - fx) * fy + chevF[q + 6404] * fx * fy }
 // its axis: the turn at which its two halves match best
 let AX = 0, best = Infinity
 for (let ax = -3; ax <= 3; ax += 0.05) {
   let e = 0
-  for (let r = 880; r < 1100; r += 3) for (let ph = 0.3; ph < 9; ph += 0.3) e += Math.abs(src(r, ph, 3, ax) - src(r, -ph, 3, ax))
+  for (let r = 880; r < 1100; r += 3) for (let ph = 0.3; ph < 9; ph += 0.3) e += Math.abs(srcF(r, ph, 3, ax) - srcF(r, -ph, 3, ax))
   if (e < best) { best = e; AX = ax }
 }
 const srcL = (buf, r, phi) => { const pa = ((C + AX + phi) * Math.PI) / 180; return layerA(buf, CX + r * Math.sin(pa) - 0.5, CY - r * Math.cos(pa) - 0.5) }
@@ -54,7 +64,7 @@ const srcL = (buf, r, phi) => { const pa = ((C + AX + phi) * Math.PI) / 180; ret
 const CHW = new Float32Array(1200)
 let lampR = 0, lampN = 0
 for (let r = 850; r < 1100; r++) {
-  for (let ph = 0; ph < 12; ph += 0.05) if (src(r, -ph, 3, AX) > 128) CHW[r] = (ph * Math.PI * r) / 180
+  for (let ph = 0; ph < 12; ph += 0.05) if (srcF(r, -ph, 3, AX) > 128) CHW[r] = (ph * Math.PI * r) / 180
   if (srcL(LAMP, r, 0) > 0.5) { lampR += r; lampN++ }
 }
 lampR /= lampN || 1
@@ -103,7 +113,7 @@ const CHEVRON = (t, r) => {
 // ---- a bracket the original chevron is welded on (CHEV3='{...}'): drawn in the gate's metal, behind
 // the chevron, following its V with a margin, wings along the ring's edge (in units of the opening's
 // chevron, scaled with it about its lamp)
-const BR = process.env.CHEV3 ? { k: 1.1, m: 12, wings: 30, slats: "h", bolts: 1, weld: 1, step: 0, cz: 9, notch: 0, align: "edge", wingH: 34, top: 1084, ...JSON.parse(process.env.CHEV3) } : null
+const BR = process.env.CHEV3 && !process.env.CHEV3_OFF ? { k: 1.1, m: 12, wings: 30, slats: "h", bolts: 1, weld: 1, step: 0, cz: 9, notch: 0, align: "edge", wingH: 34, top: 1084, ...JSON.parse(process.env.CHEV3) } : null
 // how far inside the bracket a point is (real units; negative outside)
 const brD = (t, r) => {
   const k = BR.k, rr = 1024 + (r - 1024) / k, tt = Math.abs(t) / k
@@ -385,7 +395,8 @@ const boxBlur = (src, rad) => {
 const BH = boxBlur(H, Math.max(1, Math.round(6 * S)))
 
 // ---- light it
-const L = (() => { const v = [-0.42, -0.62, 0.66], n = Math.hypot(...v); return v.map((x) => x / n) })()
+// LROT=deg turns the light about the view axis (for a gate shown turned, e.g. the opening's)
+const L = (() => { const f = ((+process.env.LROT || 0) * Math.PI) / 180, v0 = [-0.42, -0.62, 0.66], v = [v0[0] * Math.cos(f) - v0[1] * Math.sin(f), v0[0] * Math.sin(f) + v0[1] * Math.cos(f), v0[2]], n = Math.hypot(...v); return v.map((x) => x / n) })()
 const Hh = (() => { const v = [L[0], L[1], L[2] + 1], n = Math.hypot(...v); return v.map((x) => x / n) })()
 const out = Buffer.alloc(NP * 4)
 for (let j = 1; j < N - 1; j++)
@@ -441,6 +452,7 @@ for (let j = 0; j < N; j++)
     if (ga > 0) for (let k = 0; k < 3; k++) out[o + k] = Math.round(out[o + k] * (1 - ga) + Math.min(255, glyphAt(r, th, k) * 1.12) * ga)
   }
 
+if (ISOLATE) out.fill(0)
 for (let j = 0; j < N; j++)
   for (let i = 0; i < N; i++) {
     const dx = (i + 0.5 - N / 2) / S, dy = (j + 0.5 - N / 2) / S, r = Math.hypot(dx, dy)
@@ -454,9 +466,9 @@ for (let j = 0; j < N; j++)
     const ca = src(rs, pa, 3, AX) / 255
     const o = (j * N + i) * 4
     // its glow on the ring round the lamp
-    if (CH.glow) { const d = Math.hypot((phi * Math.PI * r) / 180, r - lampR * CH.scale), g = CH.glow * Math.exp(-((d / 70) ** 2)) * (1 - ca); for (let k = 0; k < 3; k++) out[o + k] = Math.min(255, out[o + k] + g * 255 * [1, 0.45, 0.12][k]) }
+    if (CH.glow && !ISOLATE) { const d = Math.hypot((phi * Math.PI * r) / 180, r - lampR * CH.scale), g = CH.glow * Math.exp(-((d / 70) ** 2)) * (1 - ca); for (let k = 0; k < 3; k++) out[o + k] = Math.min(255, out[o + k] + g * 255 * [1, 0.45, 0.12][k]) }
     // its shadow on the ring (the light comes from the upper left)
-    if (CH.shadow) {
+    if (CH.shadow && !ISOLATE) {
       const sx = dx + 5, sy = dy + 7, sr = Math.hypot(sx, sy), sth = (Math.atan2(sx, -sy) * 180) / Math.PI, sph = -Math.abs(((((sth + 20) % 40) + 40) % 40) - 20)
       const sr2 = lampR + (sr - lampR) / CH.scale, sp2 = (sph * sr) / sr2 / CH.scale
       const sa = Math.max(src(sr2, sp2, 3, AX), src(sr2 + 3, sp2, 3, AX)) / 255 * (1 - ca)
