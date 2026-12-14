@@ -20,9 +20,12 @@ for (let y = 0; y < H; y++)
     let a = Math.max(cl(((R - B) / (R + 1) - 0.55) / 0.2) * cl((R - 50) / 60), cl((R - B + 10) / 20) * cl((R - 180) / 40) * cl((G - B + 5) / 15))
     const changed = sm(25, 60, Math.abs(R - O[p]) + Math.abs(G - O[p + 1]) + Math.abs(B - O[p + 2]))
     for (const [lx, ly] of LAMPS) a *= Math.max(changed, sm(22, 30, Math.hypot(x - lx, y - ly)))
+    // the two top side lamps sit just outside the wings: always cut (the repainted source has no unchanged pixels to tell them by)
+    for (const [lx, ly] of [[652, 330], [945, 328]]) a *= sm(15, 20, Math.hypot(x - lx, y - ly))
+    for (const [lx, ly] of [[637, 733], [963, 733]]) a *= sm(18, 26, Math.hypot(x - lx, y - ly)) // the low lamps' reflections on the plain
     // the side lamps low on the old gate and their reflections on the plain (red, where the tail is yellow)
     for (const lx of [637, 963]) { if (Math.abs(x - lx) < 30 && y > 560 && y < 645) a *= sm(0.42, 0.55, G / (R + 1)); if (Math.abs(x - lx) < 50 && y >= 645 && y < 720) a *= sm(0.62, 0.75, G / (R + 1)) }
-    a *= 1 - sm(1.0, 1.15, Math.hypot((x - 802) / 560, (y - 400) / 300)) // only round the gate
+    a *= 1 - sm(1.0, 1.15, Math.hypot((x - 802) / 560, (y - 400) / (y > 400 ? 400 : 300))) // only round the gate
     const q = (y * W + x) * 4
     out[q] = R; out[q + 1] = G; out[q + 2] = B; out[q + 3] = Math.round(a * 255)
   }

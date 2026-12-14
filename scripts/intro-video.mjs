@@ -102,6 +102,17 @@ if (valueOf("--until")) {
   if (Array.isArray(tl.titles)) tl.titles = tl.titles.filter((x) => Number(x.at ?? x.start ?? 0) < u)
   delete tl.prefix
 }
+// --only N: just shot N (1-based, as numbered in the timeline), alone from 0 s - a quick look at one scene
+if (valueOf("--only")) {
+  const i = Number(valueOf("--only")) - 1, all = tl.shots ?? []
+  if (!all[i]) die(`--only ${valueOf("--only")}: no such shot`)
+  const len = (i + 1 < all.length ? Number(all[i + 1].at) : Number(tl.end)) - Number(all[i].at)
+  tl.shots = [{ ...all[i], at: 0, in: "cut" }]
+  tl.end = len
+  if (Array.isArray(tl.titles)) tl.titles = []
+  delete tl.prefix
+  delete tl.audio
+}
 const shots = tl.shots ?? []
 const FADE = Number(tl.fade ?? 0.4)
 const FPS = Number(tl.fps ?? 30)
