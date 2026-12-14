@@ -43,9 +43,31 @@ if (PH)
     const R = O[i * 3], G = O[i * 3 + 1], B = O[i * 3 + 2]
     const a = Math.max(cl(((R - B) / (R + 1) - 0.55) / 0.2) * cl((R - 50) / 60), cl((R - B + 10) / 20) * cl((R - 180) / 40) * cl((G - B + 5) / 15))
     const x = i % W, y = (i / W) | 0
-    oldKey[i] = a > 0.05 && Math.hypot((x - OLD.cx) / 600, (y - 380) / 300) < 1 ? 255 : 0
+    const diff = Math.abs(R - P[i * 3]) + Math.abs(G - P[i * 3 + 1]) + Math.abs(B - P[i * 3 + 2]) // the bird's dim fringe: wherever the original differs from the plate
+    oldKey[i] = (a > 0.004 || diff > 45) && Math.hypot((x - OLD.cx) / 800, (y - 380) / 420) < 1 ? 255 : 0
   }
-const oldBird = PH ? await sharp(oldKey, { raw: { width: W, height: H, channels: 1 } }).dilate(6).blur(4).raw().toBuffer() : Buffer.alloc(W * H)
+// the old bird's mask, grown by 12 px and softened (sharp's own dilate returns nothing on a 1-channel raw buffer)
+const spread = (src, r, max) => {
+  const tmp = new Float32Array(W * H), out = Buffer.alloc(W * H)
+  const pass = (from, to, horizontal) => {
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        let acc = max ? 0 : 0, n = 0
+        for (let d = -r; d <= r; d++) {
+          const xx = horizontal ? x + d : x, yy = horizontal ? y : y + d
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue
+          const v = from[yy * W + xx]
+          acc = max ? Math.max(acc, v) : acc + v; n++
+        }
+        to[y * W + x] = max ? acc : acc / n
+      }
+  }
+  const t2 = new Float32Array(W * H)
+  pass(src, tmp, true); pass(tmp, t2, false)
+  for (let i = 0; i < W * H; i++) out[i] = Math.round(t2[i])
+  return out
+}
+const oldBird = PH ? spread(spread(oldKey, 12, true), 4, false) : Buffer.alloc(W * H)
 
 // 1. the picture, with the plate where the old gate stood
 const base = Buffer.alloc(W * H * 3)
